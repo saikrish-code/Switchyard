@@ -712,6 +712,22 @@ Rules for every page:
 - Clause inputs keep the value's type (string, number or boolean), because comparison is strict.
 - Forms have labels, dialogs trap focus, everything works by keyboard, and motion respects `prefers-reduced-motion`.
 
+### Design system
+
+Calm, dense, dark-first. A light theme is a toggle, remembered in `localStorage` and applied before first paint.
+
+- **Tokens** are CSS variables in `client/src/index.css`, exposed as Tailwind colours. Dark: bg `#0B1120`, surface `#111827`, border
+  `#1F2937`, text `#E5E7EB`, muted `#94A3B8`, primary `#6366F1`, on `#22C55E`, partial `#F59E0B`, off `#EF4444`, stale `#64748B`.
+  Each status colour has an `-fg` shade for text, and `primary-solid` sits behind white text (white on `#6366F1` is 4.47:1, just
+  under AA). A test reads the stylesheet and fails if any pair drops below 4.5:1 (text) or 3:1 (control outlines, focus ring).
+- **Fonts** are Inter (UI) and JetBrains Mono (keys, JSON), self-hosted with the build, so no third-party request is made.
+- **Primitives** live in `client/src/components/ui`: Button, Input, Select, Switch, Badge and StatusPill, Card, Tabs, Dialog,
+  Tooltip, Toast, Skeleton, EmptyState, CodeBlock, Kbd (and ThemeToggle). Motion pieces live in `components/motion`: PageTransition,
+  CountUp, Stagger, AnimatedList. Pages use these and write no one-off controls.
+- **Motion** is 150-250 ms ease-out, with a spring only for the Switch thumb. Timings come from `lib/motion.js`. With
+  `prefers-reduced-motion` every transition is instant and the skeleton shimmer stops.
+- `/dev/ui` shows every primitive in every state. It exists in development builds only.
+
 ## 11. Clarifications
 
 Points where the brief was silent, ambiguous or self-contradictory, and the reading we build. None adds a feature. The

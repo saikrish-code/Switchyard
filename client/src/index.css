@@ -1,1 +1,151 @@
 @import 'tailwindcss';
+
+/* Dark is the default (the dark block below). A light theme is one class away: ThemeProvider puts
+   `dark` on <html> and public/theme-init.js sets it before first paint, so there is no flash.
+   Every colour is a variable, so components never name a theme. The AA contrast of each pair is
+   checked by src/theme/tokens.test.js, which reads this file. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --raised: #f1f5f9; /* hover and selected rows */
+  --border: #e2e8f0; /* decoration: dividers, card edges */
+  --border-strong: #7b889c; /* controls: input and switch outlines need 3:1 */
+  --text: #0f172a;
+  --muted: #475569;
+  --primary: #4f46e5; /* focus ring, indicators, icons */
+  --primary-solid: #4f46e5; /* behind white text */
+  --primary-hover: #4338ca;
+  --accent: #4338ca; /* primary used as text */
+  --on: #16a34a;
+  --on-fg: #166534;
+  --partial: #d97706;
+  --partial-fg: #92400e;
+  --off: #dc2626;
+  --off-fg: #991b1b;
+  --stale: #64748b;
+  --stale-fg: #475569;
+  --overlay: rgb(15 23 42 / 0.45);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-lift: 0 8px 24px rgb(15 23 42 / 0.12);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #0b1120;
+  --surface: #111827;
+  --raised: #1a2332;
+  --border: #1f2937;
+  --border-strong: #64748b;
+  --text: #e5e7eb;
+  --muted: #94a3b8;
+  --primary: #6366f1;
+  /* #6366f1 under white text is 4.47:1, just short of AA, so filled buttons use a slightly deeper shade. */
+  --primary-solid: #5e61ee;
+  --primary-hover: #4f46e5;
+  --accent: #a5b4fc;
+  --on: #22c55e;
+  --on-fg: #4ade80;
+  --partial: #f59e0b;
+  --partial-fg: #fbbf24;
+  --off: #ef4444;
+  --off-fg: #f87171;
+  --stale: #64748b;
+  --stale-fg: #a8b5c7;
+  --overlay: rgb(2 6 23 / 0.7);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-lift: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-solid: var(--primary-solid);
+  --color-primary-hover: var(--primary-hover);
+  --color-accent: var(--accent);
+  --color-on: var(--on);
+  --color-on-fg: var(--on-fg);
+  --color-partial: var(--partial);
+  --color-partial-fg: var(--partial-fg);
+  --color-off: var(--off);
+  --color-off-fg: var(--off-fg);
+  --color-stale: var(--stale);
+  --color-stale-fg: var(--stale-fg);
+  --color-overlay: var(--overlay);
+  --shadow-card: var(--shadow-card);
+  --shadow-lift: var(--shadow-lift);
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings:
+      'cv11' 1,
+      'ss01' 1; /* Inter: single-storey a, open digits */
+    -webkit-font-smoothing: antialiased;
+  }
+  /* One visible focus style for everything that can take focus; components add nothing on top. */
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+}
+
+/* Skeleton shimmer. The gradient is wider than the box and slides across it. */
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton {
+  background-image: linear-gradient(
+    90deg,
+    var(--raised) 0%,
+    color-mix(in oklab, var(--raised) 60%, var(--text) 8%) 50%,
+    var(--raised) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+/* prefers-reduced-motion: CSS transitions and animations become instant here, and motion/react
+   is told the same by MotionProvider. The shimmer stops entirely and shows a flat block. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton {
+    animation: none;
+    background-image: none;
+    background-color: var(--raised);
+  }
+}
