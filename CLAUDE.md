@@ -113,7 +113,7 @@ standalone `mongod` does not, because we use transactions).
 
 **Client**
 
-- Server data lives in TanStack Query, not in component state or context. Forms use react-hook-form.
+- Server data lives in TanStack Query, not in component state or context. Forms use react-hook-form, except the targeting editor, whose nested, reorderable draft lives in a reducer (SPEC section 10).
 - Every data view handles loading, empty, error and success.
 - Query elements by role or label in tests, not by class or test ID.
 

@@ -90,3 +90,19 @@ export function makeEvent({
     ...overrides,
   };
 }
+
+/** A flag's config in one environment as the API returns it (SPEC section 3). */
+export const makeConfig = (flagKey, environmentKey, overrides = {}) => ({
+  flagKey,
+  environmentKey,
+  enabled: true,
+  offVariation: 'false',
+  targets: [],
+  rules: [],
+  fallthrough: { variation: 'true' },
+  salt: 'salt-1',
+  version: 1,
+  updatedBy: 'u1',
+  updatedAt: hoursAgo(5),
+  ...overrides,
+});

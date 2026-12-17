@@ -8,6 +8,7 @@ export const keys = {
   flags: (projectId) => ['projects', projectId, 'flags'],
   flagList: (projectId, query) => ['projects', projectId, 'flags', 'list', query],
   flagsAll: (projectId) => ['projects', projectId, 'flags', 'all'],
+  flagDetail: (projectId, flagKey) => ['projects', projectId, 'flags', 'detail', flagKey],
   flagConfig: (projectId, flagKey, environmentKey) => [
     'projects',
     projectId,
@@ -18,6 +19,7 @@ export const keys = {
   ],
   audit: (projectId) => ['projects', projectId, 'audit'],
   auditList: (projectId, params) => ['projects', projectId, 'audit', params],
+  auditFeed: (projectId, params) => ['projects', projectId, 'audit', 'feed', params],
 };
 
 // How long data counts as fresh. Short for things other people change (flags, audit), longer for

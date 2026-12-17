@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { useCreateFlag } from '../../api/flags.js';
 import { Button, Dialog, Input, Select, useToast } from '../../components/ui/index.js';
 import { applyApiError } from '../../lib/forms.js';
+import { parseValue, valueProblem } from './variationValues.js';
 
 const FLAG_KEY = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 const VARIATION_KEY = /^[a-z0-9][a-z0-9._-]{0,63}$/;
@@ -19,19 +20,6 @@ const LIFECYCLES = [
   ['kill-switch', 'Kill switch (permanent)'],
 ];
 const FIELDS = ['key', 'name', 'description', 'type', 'lifecycle', 'tags', 'variations'];
-
-// Variation values are typed as text, so each type says what text is acceptable.
-function valueProblem(type, text) {
-  if (type === 'string') return text.length > 4096 ? 'Must be at most 4096 characters.' : null;
-  if (type === 'number')
-    return text.trim() !== '' && Number.isFinite(Number(text)) ? null : 'Enter a number.';
-  try {
-    const parsed = JSON.parse(text);
-    return typeof parsed === 'object' && parsed !== null ? null : 'Must be a JSON object or array.';
-  } catch {
-    return 'Not valid JSON.';
-  }
-}
 
 const schema = z
   .object({
@@ -99,9 +87,6 @@ const parseTags = (text) => [
       .filter(Boolean),
   ),
 ];
-const parseValue = (type, text) =>
-  type === 'number' ? Number(text) : type === 'json' ? JSON.parse(text) : text;
-
 const emptyVariation = () => ({ key: '', value: '' });
 const DEFAULTS = {
   key: '',

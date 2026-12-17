@@ -103,6 +103,7 @@ export function ProjectDashboard() {
             onStatus={setStatus}
           />
           <FlagTable
+            projectId={projectId}
             flags={flags.data?.items}
             isLoading={flags.isPending}
             isRefreshing={flags.isPlaceholderData}

@@ -696,9 +696,9 @@ the invalid names (never the values) if any check fails.
 | Projects | `/projects` | list and create projects; shows new SDK keys once, in a dialog that Escape and clicks outside cannot dismiss |
 | ProjectDashboard | `/projects/:projectId` | five summary cards, flag table (per-environment state with rollout percentage, last change, stale badge), search, tag and status filters kept in the URL, pagination, create flag, and a "Recent changes" rail |
 | FlagDetail | `/projects/:projectId/flags/:flagKey` | header with metadata, archive and restore (both ask for a comment), plus four tabs |
-| - Targeting tab | `?tab=targeting&env=development` | toggle, targets, rules, fallthrough and off variation for one environment |
-| - Variations tab | `?tab=variations` | view and edit variations; saving asks for a comment |
-| - History tab | `?tab=history` | this flag's config and flag events with diff; revert on config events |
+| - Targeting tab | `?tab=targeting&env=development` | kill switch, individual targets, rules, default rule and off variation for the environment chosen in the header; `?env=` picks it on arrival |
+| - Variations tab | `?tab=variations` | view and edit variations (not for boolean flags); saving asks for a comment |
+| - History tab | `?tab=history` | this flag's config and flag events with diff and "load more"; revert (with confirmation) on config events |
 | - Simulator tab | `?tab=simulator` | weights and sample size, target against actual chart, chi-square |
 | Playground | `/projects/:projectId/playground` | evaluate a context and read the trace |
 | AuditLog | `/projects/:projectId/audit` | project-wide events, filters, load more |
@@ -710,7 +710,7 @@ Rules for every page:
 - Loading, empty, error and success states are all designed. Errors show the API message and the `requestId`.
 - Controls the user's role does not allow are hidden or disabled with a reason. The server still enforces the role.
 - Production is visually distinct from development wherever an environment is shown.
-- Leaving the Targeting tab with unsaved changes asks for confirmation.
+- Leaving the Targeting tab, or the page, with unsaved changes asks for confirmation (in-app navigation and closing the browser tab).
 - Clause inputs keep the value's type (string, number or boolean), because comparison is strict.
 - Forms have labels, dialogs trap focus, everything works by keyboard, and motion respects `prefers-reduced-motion`.
 
@@ -735,6 +735,37 @@ Rules for every page:
   24h counts audit events in the last 24 hours among the newest 100; it shows "100+" when all 100 are that recent and more exist.
 - **Shortcuts.** `/` focuses search and `c` opens Create flag (editors and owners only). Neither fires while typing in a field
   or while a dialog is open.
+
+### Flag detail
+
+- **Environment.** The Targeting and Simulator tabs show the environment chosen in the header, so there is one idea of "the
+  environment I am looking at". `?env=development|production` sets it once when the page opens, which makes a link shareable.
+- **Kill switch.** On or off is its own request (`POST .../toggle`) and takes effect at once, so it always asks first, and in
+  production it also needs a comment. It works while there are unsaved edits and is not part of them.
+- **Draft and save.** Edits to targets, rules, the default rule and the off variation go into a draft, kept per environment.
+  Nothing is sent until Review & save, which shows the diff and a comment field (required in production). The save is the full
+  `PUT` with `expectedVersion` set to the version the draft started from, never the latest the page has seen, so a newer
+  version made by someone else cannot be overwritten silently. A sticky bar says there are unsaved changes, with Discard.
+- **Conflicts.** On a 409 the page takes the server's current config from the error and shows a banner: who saved, when, and
+  their diff against the version the draft started from. *Reload theirs* drops the draft. *Reapply mine on top* rebuilds the draft
+  on their version field by field: a field only I changed keeps my value, a field only they changed takes theirs, and a field we
+  both changed keeps mine and is named in a notice. Review & save then shows exactly what saving would overwrite. If only the
+  on/off switch changed, the draft moves to the newer version without a banner, because the draft cannot touch that field.
+- **Validation.** The editor checks a draft with a Zod schema that repeats the server's rules (section 3: operators and value
+  counts and types, limits, one list per target key, rollout totals, variation names). Problems appear after the first
+  Review & save and then stay live; focus moves to the first. Errors are keyed by the server's `details[].path`
+  (`rules.0.clauses.1.values`), so a message from the server lands on the same field as one from the browser.
+- **Rollout editor.** Each variation has a slider and a number box. They are linked: changing one rescales the others in
+  proportion (largest remainder, whole basis points), so the total is exactly 100%. A stacked bar shows the result. Entries at 0%
+  are not sent.
+- **Rules.** One card per rule, with clauses (attribute, operator, typed value chips) and a serve (one variation or a
+  rollout). Reordering uses move up and down buttons, because order decides which rule wins, and the cards animate into place.
+  The editor holds its draft in a reducer rather than React Hook Form: nested lists, reordering and linked sliders fit a reducer.
+  The comment dialogs and the Variations form use React Hook Form.
+- **History and revert.** Revert shows the diff between the config as it is now and the state before the chosen event, asks for a
+  comment in production, and sends the current version. It is disabled for viewers and archived flags.
+- **Simulator.** Starts from the environment's current rollout. Runs the server's simulation (nothing is saved) and shows target
+  against actual per variation, with the chi-square verdict in words.
 
 ### Design system
 
@@ -782,7 +813,7 @@ owner can overturn any of them.
 
 ## 12. Scope decisions
 
-The brief left these open. The owner approved Q1 to Q4 on 2026-12-17. Q5 came with the seed script. Q6 and Q7 were added while building the dashboard and wait for the owner.
+The brief left these open. The owner approved Q1 to Q4 on 2026-12-17. Q5 came with the seed script. Q6 and Q7 were added while building the dashboard, and Q8 while building the flag detail page. They wait for the owner.
 
 | # | Problem | Decision |
 | --- | --- | --- |
@@ -793,3 +824,4 @@ The brief left these open. The owner approved Q1 to Q4 on 2026-12-17. Q5 came wi
 | Q5 | A reviewer needs realistic data to try the app. | `npm run seed` creates a demo user (`demo@switchyard.dev`), a "Demo Shop" project, six flags and audit history through the normal services. Development only: it refuses to run when `NODE_ENV=production`, and re-running replaces the previous demo project. |
 | Q6 | The dashboard shows each flag's rollout percentage per environment, but the flag list exposed only on or off. | Added `rolloutPercent` to each entry of `FlagSummary.environments`, worked out by a pure function from the config. No new endpoint and no stored field. Pending owner approval. |
 | Q7 | The client had no form validation library. | Added `zod` and `@hookform/resolvers` to the client, next to React Hook Form from the stack. Zod is already the server's validator, so the browser and the API share one vocabulary. Pending owner approval. |
+| Q8 | The flag detail page must save edits made on a version that someone else has since replaced. | Two client-side behaviours, no API change: a draft keeps the version it started from and sends that as `expectedVersion`, and after a 409 the user can reapply their edits field by field on top of the server's current config. Pending owner approval. |

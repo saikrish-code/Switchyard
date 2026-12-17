@@ -1,4 +1,5 @@
 import { Flag, SearchX } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { isProduction } from '../../app/ActiveEnvironment.jsx';
 import { ErrorState } from '../../components/ErrorState.jsx';
 import { StaggerGroup, StaggerRow } from '../../components/motion/Stagger.jsx';
@@ -22,7 +23,7 @@ function EnvironmentCell({ flag, environmentKey }) {
   );
 }
 
-function FlagRow({ flag, environments, index }) {
+function FlagRow({ flag, projectId, environments, index }) {
   return (
     <StaggerRow
       index={index}
@@ -31,7 +32,12 @@ function FlagRow({ flag, environments, index }) {
       <th scope="row" className={cn(CELL, 'text-left font-normal')}>
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="flex items-center gap-2">
-            <span className="truncate text-[13px] font-medium text-text">{flag.name}</span>
+            <Link
+              to={`/projects/${projectId}/flags/${flag.key}`}
+              className="truncate rounded text-[13px] font-medium text-text hover:text-accent hover:underline"
+            >
+              {flag.name}
+            </Link>
             {flag.archived && <Badge>Archived</Badge>}
           </span>
           <span className="flex flex-wrap items-center gap-1.5">
@@ -82,6 +88,7 @@ function SkeletonRows({ columns }) {
  * them), and the rows. Rows animate in on the first load only.
  */
 export function FlagTable({
+  projectId,
   flags,
   isLoading,
   isRefreshing,
@@ -171,7 +178,13 @@ export function FlagTable({
         ) : (
           <StaggerGroup>
             {flags.map((flag, index) => (
-              <FlagRow key={flag.id} flag={flag} environments={environments} index={index} />
+              <FlagRow
+                key={flag.id}
+                flag={flag}
+                projectId={projectId}
+                environments={environments}
+                index={index}
+              />
             ))}
           </StaggerGroup>
         )}

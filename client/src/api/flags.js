@@ -77,3 +77,118 @@ export function useCreateFlag(projectId) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.flags(projectId) }),
   });
 }
+
+const FLAG_PATH = (projectId, flagKey) => `/projects/${projectId}/flags/${flagKey}`;
+
+/** One flag with its per-environment summaries, staleness and configs. A 404 means no such flag. */
+export function useFlag(projectId, flagKey) {
+  return useQuery({
+    queryKey: keys.flagDetail(projectId, flagKey),
+    staleTime: STALE.flags,
+    enabled: Boolean(projectId && flagKey),
+    retry: false,
+    queryFn: async ({ signal }) =>
+      (await apiRequest(FLAG_PATH(projectId, flagKey), { signal })).data,
+  });
+}
+
+// Lists, totals and flag details show the state of configs (on or off, rollout %), so a config
+// write refreshes them. The config that was just written is set directly and is left out.
+const SUMMARY_VIEWS = new Set(['list', 'all', 'detail']);
+
+function refreshAfterWrite(queryClient, projectId) {
+  queryClient.invalidateQueries({
+    queryKey: keys.flags(projectId),
+    predicate: (query) => SUMMARY_VIEWS.has(query.queryKey[3]),
+  });
+  queryClient.invalidateQueries({ queryKey: keys.audit(projectId) });
+}
+
+function useConfigWrite(projectId, flagKey, environmentKey, send) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: ({ data }) => {
+      queryClient.setQueryData(keys.flagConfig(projectId, flagKey, environmentKey), data);
+      refreshAfterWrite(queryClient, projectId);
+    },
+  });
+}
+
+const configPath = (projectId, flagKey, environmentKey) =>
+  `${FLAG_PATH(projectId, flagKey)}/configs/${environmentKey}`;
+
+/**
+ * Replaces a config (full replacement, SPEC section 4). `fields` is { expectedVersion, enabled,
+ * offVariation, targets, rules, fallthrough, comment? }. The result is `{ data: config, meta: { changed } }`.
+ * Throws an ApiError; for VERSION_CONFLICT its `current` is the config someone else saved.
+ */
+export function useSaveConfig(projectId, flagKey, environmentKey) {
+  return useConfigWrite(projectId, flagKey, environmentKey, (fields) =>
+    apiRequest(configPath(projectId, flagKey, environmentKey), { method: 'PUT', body: fields }),
+  );
+}
+
+/** Sets `enabled` (the kill switch). Takes the value wanted, not "flip", so a retry cannot undo it. */
+export function useToggleConfig(projectId, flagKey, environmentKey) {
+  return useConfigWrite(projectId, flagKey, environmentKey, (body) =>
+    apiRequest(`${configPath(projectId, flagKey, environmentKey)}/toggle`, {
+      method: 'POST',
+      body,
+    }),
+  );
+}
+
+/** Restores the state from before an audit event, as a new change. `{ eventId, environmentKey, expectedVersion, comment? }`. */
+export function useRevertEvent(projectId, flagKey) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, expectedVersion, comment }) =>
+      apiRequest(`/projects/${projectId}/audit/${eventId}/revert`, {
+        method: 'POST',
+        body: { expectedVersion, comment },
+      }),
+    onSuccess: ({ data }) => {
+      queryClient.setQueryData(keys.flagConfig(projectId, flagKey, data.environmentKey), data);
+      refreshAfterWrite(queryClient, projectId);
+    },
+  });
+}
+
+function useFlagWrite(projectId, flagKey, send) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: () => {
+      // A flag change can touch every environment (archiving, variations), so refresh everything under it.
+      queryClient.invalidateQueries({ queryKey: keys.flags(projectId) });
+      queryClient.invalidateQueries({ queryKey: keys.audit(projectId) });
+    },
+  });
+}
+
+/** Edits name, description, tags, lifecycle or variations. `{ expectedVersion, comment?, ...changes }` is the flag's own version. */
+export function usePatchFlag(projectId, flagKey) {
+  return useFlagWrite(projectId, flagKey, (body) =>
+    apiRequest(FLAG_PATH(projectId, flagKey), { method: 'PATCH', body }).then((r) => r.data),
+  );
+}
+
+/** Archives or restores a flag. `{ action: 'archive' | 'restore', expectedVersion, comment }`. */
+export function useFlagTransition(projectId, flagKey) {
+  return useFlagWrite(projectId, flagKey, ({ action, ...body }) =>
+    apiRequest(`${FLAG_PATH(projectId, flagKey)}/${action}`, { method: 'POST', body }).then(
+      (r) => r.data,
+    ),
+  );
+}
+
+/** Runs a rollout simulation (read-only). `{ environmentKey, rollout: [{ variation, weight }], sampleSize }`. */
+export function useSimulate(projectId, flagKey) {
+  return useMutation({
+    mutationFn: (body) =>
+      apiRequest(`${FLAG_PATH(projectId, flagKey)}/simulate`, { method: 'POST', body }).then(
+        (r) => r.data,
+      ),
+  });
+}
