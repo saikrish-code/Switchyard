@@ -31,14 +31,14 @@ describe('error envelope', () => {
     expect(first.body.error.requestId).not.toBe(second.body.error.requestId);
   });
 
-  it('returns 400 VALIDATION_ERROR for malformed JSON', async () => {
+  it('returns 400 INVALID_JSON for malformed JSON', async () => {
     const res = await request(app)
       .post('/api/v1/anything')
       .set('Content-Type', 'application/json')
       .send('{"email": ');
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatchObject({ code: 'VALIDATION_ERROR', details: [] });
+    expect(res.body.error).toMatchObject({ code: 'INVALID_JSON', details: [] });
   });
 
   it('returns 413 PAYLOAD_TOO_LARGE for a body over the 16 KB limit', async () => {

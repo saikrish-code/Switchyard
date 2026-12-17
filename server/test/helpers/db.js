@@ -14,6 +14,9 @@ export function useTestDb() {
   beforeAll(async () => {
     replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
     await mongoose.connect(replSet.getUri());
+    // Models are registered when the test file imports the app, so build their indexes now:
+    // unique constraints must hold in tests exactly as they do in production.
+    await mongoose.syncIndexes();
   });
 
   afterEach(async () => {

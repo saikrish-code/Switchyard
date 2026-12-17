@@ -14,7 +14,8 @@ describe('parseEnv', () => {
     expect(result.config).toMatchObject({
       nodeEnv: 'development',
       port: 4000,
-      jwtExpiresIn: '24h',
+      sessionTtlSeconds: 86400,
+      rateLimitEnabled: true,
       bcryptRounds: 12,
       trustProxyHops: 0,
       isProduction: false,
@@ -99,5 +100,27 @@ describe('loadEnv', () => {
     expect(write.mock.calls[0][0]).toContain('Invalid environment configuration:');
     expect(write.mock.calls[0][0]).toContain('MONGODB_URI');
     expect(write.mock.calls[0][0]).toContain('JWT_SECRET');
+  });
+});
+
+describe('session lifetime and rate limiting', () => {
+  it.each([
+    ['30m', 1800],
+    ['24h', 86400],
+    ['7d', 604800],
+    ['90s', 90],
+  ])('turns JWT_EXPIRES_IN=%s into %i seconds', (duration, seconds) => {
+    expect(parseEnv({ ...VALID, JWT_EXPIRES_IN: duration }).config.sessionTtlSeconds).toBe(seconds);
+  });
+
+  it('rejects a zero-length session', () => {
+    expect(parseEnv({ ...VALID, JWT_EXPIRES_IN: '0h' }).errors[0]).toMatch(/^JWT_EXPIRES_IN:/);
+  });
+
+  it('reads RATE_LIMIT_ENABLED as a boolean and rejects other words', () => {
+    expect(parseEnv({ ...VALID, RATE_LIMIT_ENABLED: 'false' }).config.rateLimitEnabled).toBe(false);
+    expect(parseEnv({ ...VALID, RATE_LIMIT_ENABLED: 'yes' }).errors[0]).toMatch(
+      /^RATE_LIMIT_ENABLED:/,
+    );
   });
 });

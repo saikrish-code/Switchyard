@@ -98,6 +98,8 @@ standalone `mongod` does not, because we use transactions).
   error middleware writes error responses.
 - Express 5 forwards rejected promises, so handlers need no `try/catch` wrapper. `req.query` is read-only in Express 5, so
   the validation middleware puts parsed input on `req.validated`.
+- Request flow: route, `validate()`, controller (thin: read `req.validated`, call a service, send the envelope), service (rules and
+  database access), model. Controllers never touch models.
 - Membership is checked before role. Non-members get 404, never 403.
 - GET requests never change state, because CSRF protection depends on it (ADR 004).
 - Config and flag writes go through the service functions that check `expectedVersion` and write the audit event (ADRs 002,

@@ -3,7 +3,8 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { createLogger } from './lib/logger.js';
 import { requestLogger } from './middleware/requestLogger.js';
-import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { apiRouter } from './routes/api.js';
 import { healthRouter } from './routes/health.js';
 
 // Scaffold default. SPEC section 8 sets 512 KB for the dashboard API and 32 KB for the SDK API;
@@ -27,8 +28,9 @@ export function createApp({ config, connection, logger = createLogger(config) })
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   app.use(healthRouter({ connection }));
+  app.use('/api/v1', apiRouter({ config }));
 
   app.use(notFoundHandler);
-  app.use(errorHandler);
+  app.use(createErrorHandler({ exposeStack: !config.isProduction }));
   return app;
 }

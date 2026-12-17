@@ -220,6 +220,9 @@ Indexes: `{ projectId: 1, _id: -1 }` for the audit log; `{ flagId: 1, _id: -1 }`
 - Error: `{ "error": { "code", "message", "details": [{ "path", "message" }], "requestId" } }`. `details` is `[]` when there
   is nothing field-specific. `VERSION_CONFLICT` also carries `error.current`, the current config or flag `[D1]`.
 - `requestId` is generated per request, logged, and returned in the `X-Request-Id` header on every response.
+- `details[].path` names the offending field. Body fields use their plain name (`email`, `rules.0.serve`); query and path
+  parameters are prefixed (`query.limit`, `params.flagKey`). Messages never repeat the submitted value.
+- Outside production, a 500 also carries `error.stack` to help debugging. Production never sends stack traces or causes.
 - Request bodies must be `application/json`. Unknown body fields are rejected.
 - Dashboard responses send `Cache-Control: no-store`.
 
@@ -232,10 +235,13 @@ These are not repeated in the tables.
 
 | Status | Code | When |
 | --- | --- | --- |
-| 400 | VALIDATION_ERROR | malformed JSON, or the body, query or path parameters fail the schema |
+| 400 | VALIDATION_FAILED | the body, query or path parameters fail the schema; `details` has one entry per problem |
+| 400 | INVALID_JSON | the body is not parseable JSON |
+| 400 | INVALID_ID | an identifier that MongoDB cannot cast (for example a malformed ObjectId) |
 | 401 | UNAUTHENTICATED | cookie missing, invalid or expired (every cookie and role endpoint) |
 | 403 | FORBIDDEN | member without the required role |
 | 404 | NOT_FOUND | unknown route or resource, **or the caller is not a member of the project** |
+| 409 | DUPLICATE_KEY | a unique index rejected the write and no endpoint-specific code applies (for example EMAIL_TAKEN) |
 | 413 | PAYLOAD_TOO_LARGE | body exceeds the size limit |
 | 429 | RATE_LIMITED | limit exceeded; sends `Retry-After` |
 | 500 | INTERNAL_ERROR | unexpected failure; the message is generic and the cause is only logged |
@@ -249,8 +255,8 @@ after authentication, and the per-email login limit runs after schema validation
 
 | Method and path | Auth | Request body | Success | Specific errors |
 | --- | --- | --- | --- | --- |
-| POST `/api/v1/auth/register` | none | `{ email, password }` | 201 `{ user: { id, email } }`, sets cookie | 409 EMAIL_TAKEN |
-| POST `/api/v1/auth/login` | none | `{ email, password }` | 200 `{ user }`, sets cookie | 401 INVALID_CREDENTIALS (same response for unknown email and wrong password) |
+| POST `/api/v1/auth/register` | none | `{ email, password }` | 201 `{ user: { id, email } }`, sets cookie | 409 EMAIL_TAKEN, 429 RATE_LIMITED |
+| POST `/api/v1/auth/login` | none | `{ email, password }` | 200 `{ user }`, sets cookie | 401 INVALID_CREDENTIALS (same response for unknown email and wrong password), 429 RATE_LIMITED |
 | POST `/api/v1/auth/logout` | none | - | 204, clears cookie | - |
 | GET `/api/v1/auth/me` | cookie | - | 200 `{ user }` | - |
 
@@ -472,7 +478,7 @@ Applies to PUT, toggle and revert. See [ADR 002](decisions/002-optimistic-concur
 [ADR 003](decisions/003-transactional-audit.md).
 
 1. Validate the request schema, then membership and role. The schema covers everything that can be checked without the
-   flag, including weights that sum to 10000 and duplicate target values (400 VALIDATION_ERROR).
+   flag, including weights that sum to 10000 and duplicate target values (400 VALIDATION_FAILED).
 2. Start a transaction. Load the environment, flag and current config.
 3. Reject if the flag is archived (409 FLAG_ARCHIVED) `[D16]`.
 4. If the environment is `production`, reject when the trimmed comment is empty (422 COMMENT_REQUIRED). Development comments
@@ -594,7 +600,8 @@ Limits marked * are from the brief. The others are ours, added because the input
 | Comment | 500 characters after trimming |
 | `flagKeys` per evaluate request | 100 |
 | `search` | 100 characters |
-| Email, password | 254 characters, 8-72 **bytes** (bcrypt ignores everything past byte 72) |
+| Email | 254 characters |
+| Password | at least 8 characters, at most 72 **bytes** (bcrypt ignores everything past byte 72); no other composition rules |
 
 Until the config and SDK endpoints exist, one global 16 KB JSON limit applies. Those endpoints then raise it per router to the
 values above.
@@ -608,7 +615,7 @@ is above MongoDB's 16 MB document limit. Audit events store the state twice plus
 so response time does not reveal whether an account exists. Registration does reveal it (409 EMAIL_TAKEN), which we accept
 because hiding it requires email delivery.
 
-**Sessions.** A JWT (HS256, `sub` = user ID only) in a cookie: `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` in production,
+**Sessions.** A JWT (HS256, `sub` = user ID only) in a cookie named `sy_session`: `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` in production,
 no `Domain`. Default lifetime is 24 hours (`JWT_EXPIRES_IN`), with no refresh token. Logout clears the cookie but cannot
 invalidate a copied token before it expires. Roles are read from the database on every request and never stored in the
 token, so a role change applies immediately.
@@ -636,7 +643,7 @@ one long-running instance `[Q4]`. Running several, or serverless functions, woul
 | Scope | Limit | Keyed by |
 | --- | --- | --- |
 | `/auth/register` and `/auth/login` | 20 per 15 minutes | IP |
-| `/auth/login` | 10 per 15 minutes | normalised email, so spreading attempts across IPs does not help |
+| `/auth/login` | 10 failed attempts per 15 minutes; successful logins are not counted | normalised email, so spreading attempts across IPs does not help |
 | `/sdk/v1/*` with a valid key | 600 per minute | environment |
 | `/sdk/v1/*` with an invalid key | 30 per minute | IP |
 
@@ -661,6 +668,7 @@ the invalid names (never the values) if any check fails.
 | JWT_EXPIRES_IN | no | default `24h` |
 | BCRYPT_ROUNDS | no | default 12, minimum 10 in production |
 | TRUST_PROXY_HOPS | no | default 0; set it for the chosen API host at deployment `[Q4]` |
+| RATE_LIMIT_ENABLED | no | `true` (default) or `false`; tests turn it off, nothing else should |
 
 **Logging.** Passwords, cookies, SDK keys and evaluation contexts are never logged.
 

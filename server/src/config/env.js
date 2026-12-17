@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 // SPEC section 9 lists every variable. This is the only module that reads process.env.
 const MONGO_URI = /^mongodb(\+srv)?:\/\//;
-const DURATION = /^\d+[smhd]$/;
+const DURATION = /^[1-9]\d*[smhd]$/;
+const SECONDS_PER_UNIT = { s: 1, m: 60, h: 3600, d: 86400 };
 
 const envSchema = z
   .object({
@@ -13,6 +14,10 @@ const envSchema = z
     JWT_EXPIRES_IN: z.string().regex(DURATION, 'must look like 30m, 24h or 7d').default('24h'),
     BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(31).default(12),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
+    RATE_LIMIT_ENABLED: z
+      .enum(['true', 'false'], 'must be true or false')
+      .default('true')
+      .transform((value) => value === 'true'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && env.BCRYPT_ROUNDS < 10) {
@@ -29,6 +34,11 @@ function withoutEmptyValues(source) {
   return Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''));
 }
 
+// '24h' -> 86400. The cookie lifetime and the token lifetime must come from the same number.
+function toSeconds(duration) {
+  return Number.parseInt(duration, 10) * SECONDS_PER_UNIT[duration.at(-1)];
+}
+
 function toConfig(env) {
   return Object.freeze({
     nodeEnv: env.NODE_ENV,
@@ -36,9 +46,10 @@ function toConfig(env) {
     port: env.PORT,
     mongodbUri: env.MONGODB_URI,
     jwtSecret: env.JWT_SECRET,
-    jwtExpiresIn: env.JWT_EXPIRES_IN,
+    sessionTtlSeconds: toSeconds(env.JWT_EXPIRES_IN),
     bcryptRounds: env.BCRYPT_ROUNDS,
     trustProxyHops: env.TRUST_PROXY_HOPS,
+    rateLimitEnabled: env.RATE_LIMIT_ENABLED,
   });
 }
 
