@@ -5,7 +5,7 @@ const BCRYPT_MAX_BYTES = 72;
 const MIN_PASSWORD_LENGTH = 8;
 
 // Trim and lowercase first, then check the format, so " Ana@Example.com " is accepted and stored as "ana@example.com".
-const email = z
+export const email = z
   .string()
   .trim()
   .toLowerCase()

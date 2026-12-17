@@ -305,6 +305,9 @@ describe('POST /projects/:projectId/flags/:flagKey/simulate', () => {
 
   it('passes the chi-square test at 50,000 samples', async () => {
     const { owner, project } = await setup();
+    // Salts are random, and a fair hash still fails this 5% test about 1 run in 20 (SPEC D11).
+    // A fixed salt keeps the test deterministic.
+    await FlagConfig.updateMany({}, { $set: { salt: 'fixed-test-salt' } });
 
     const { chiSquare } = (await simulate(owner, project.id, { sampleSize: 50000 })).body.data;
 

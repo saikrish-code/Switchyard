@@ -31,7 +31,15 @@ function shutdown(signal) {
     await disconnectDb();
     process.exit(0);
   });
+  // Idle keep-alive connections would otherwise hold close() open until the force timeout.
+  server.closeIdleConnections();
 }
+
+// An unhandled rejection outside a request leaves the process in an unknown state: log it and restart.
+process.on('unhandledRejection', (err) => {
+  logger.fatal({ err }, 'unhandled rejection');
+  process.exit(1);
+});
 
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));

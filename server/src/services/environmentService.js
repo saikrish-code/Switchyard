@@ -2,6 +2,7 @@ import { runInTransaction } from '../db/transaction.js';
 import { AppError } from '../lib/appError.js';
 import { Environment } from '../models/Environment.js';
 import { recordAuditEvent } from './auditService.js';
+import { listEnvironmentDocs } from './lookups.js';
 import { generateSdkKey, hashSdkKey, looksLikeSdkKey } from './sdkKeyService.js';
 
 const toPublic = (environment) => ({
@@ -13,9 +14,7 @@ const toPublic = (environment) => ({
 
 /** Never includes the key or its hash: neither is ever readable after creation. */
 export async function listEnvironments(projectId) {
-  // 'development' sorts before 'production', which is also the order people expect.
-  const environments = await Environment.find({ projectId }).sort({ key: 1 }).lean();
-  return environments.map(toPublic);
+  return (await listEnvironmentDocs(projectId)).map(toPublic);
 }
 
 /**
@@ -51,7 +50,7 @@ export function rotateSdkKey({ projectId, environmentKey, actor }) {
 }
 
 /**
- * Finds the environment a presented SDK key belongs to, or null. The SDK middleware will call this.
+ * Finds the environment a presented SDK key belongs to, or null. Used by the SDK auth middleware.
  * @returns {Promise<{ id: string, projectId: string, key: string } | null>}
  */
 export async function findEnvironmentBySdkKey(key) {

@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 const KEY_BYTES = 32; // 256 bits of randomness
 const DISPLAY_RANDOM_CHARS = 4; // how much of the random part the stored prefix reveals
@@ -24,17 +24,6 @@ export function generateSdkKey(environmentKey) {
     hash: hashSdkKey(sdkKey),
     prefix: sdkKey.slice(0, typePrefix.length + DISPLAY_RANDOM_CHARS),
   };
-}
-
-/**
- * Checks a presented key against a stored hash in constant time, so response time does not reveal
- * how many leading characters were right. Never throws: anything malformed is simply "false".
- */
-export function verifySdkKey(key, storedHash) {
-  if (typeof key !== 'string' || typeof storedHash !== 'string') return false;
-  const presented = Buffer.from(hashSdkKey(key), 'hex');
-  const stored = Buffer.from(storedHash, 'hex');
-  return presented.length === stored.length && timingSafeEqual(presented, stored);
 }
 
 /** Cheap shape check, so obvious garbage never reaches the database. */

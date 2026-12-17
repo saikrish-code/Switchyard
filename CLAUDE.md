@@ -72,6 +72,7 @@ npm workspaces, run from the repo root. Keep this table in step with `package.js
 | --- | --- |
 | `npm install` | install all workspaces |
 | `npm run dev` | API and Vite dev server together |
+| `npm run seed` | fill the configured database with a demo user, a "Demo Shop" project, 6 flags and audit history (refuses to run in production) |
 | `npm test` | all server and client tests |
 | `npm test -w server` | server tests only |
 | `npm test -w client` | client tests only |

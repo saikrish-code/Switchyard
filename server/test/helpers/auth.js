@@ -21,7 +21,7 @@ export async function createProjectAs(app, owner, name = 'Checkout') {
   return res.body.data;
 }
 
-/** Member management has no endpoint yet (SPEC Q1), so tests add members straight to the database. */
+/** Adds a member straight to the database, so a test can set up a role without using the members API. */
 export async function addMember(projectId, user, role) {
   await Project.updateOne({ _id: projectId }, { $push: { members: { userId: user.id, role } } });
 }

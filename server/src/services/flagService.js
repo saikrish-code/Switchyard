@@ -185,6 +185,8 @@ function flagUpdate(flag, state, now) {
  *
  * @param {object} change
  * @param {(state: object) => object} change.nextState builds the new state from the current one
+ * @param {(context: { flag: object, next: object }) => void} [change.validate]
+ *   checks that need no database, run before the comment check
  * @param {(context: { flag: object, state: object, next: object, session: object }) => Promise<void>} [change.check]
  *   extra checks that need the database, run after the comment check and before the version check
  */
@@ -198,15 +200,18 @@ function applyFlagChange({
   commentRequired,
   rejectArchived,
   nextState,
+  validate,
   check,
 }) {
   return runInTransaction(async (session) => {
     const flag = await findFlag(projectId, flagKey, session);
     if (rejectArchived && flag.archivedAt) throw flagArchivedError();
-    if (commentRequired) requireComment(comment);
 
     const state = toFlagState(flag);
     const next = nextState(state);
+    // Shape problems are 400s and come before the comment's 422 (SPEC section 4).
+    validate?.({ flag, next });
+    if (commentRequired) requireComment(comment);
     await check?.({ flag, state, next, session });
 
     if (flag.version !== expectedVersion) throw versionConflict(serializeFlag(flag), 'flag');
@@ -246,10 +251,7 @@ function applyFlagChange({
   });
 }
 
-// Replacing the variation list must not strand a config that still serves a variation we remove.
-async function checkVariationChange({ flag, next, session, hasVariationsInBody }) {
-  if (!hasVariationsInBody) return;
-
+function validateVariationChange({ flag, next }) {
   if (flag.type === 'boolean') {
     throw new AppError(400, 'VALIDATION_FAILED', 'Boolean variations cannot be changed.', [
       { path: 'variations', message: 'Boolean flags always have true and false.' },
@@ -267,7 +269,10 @@ async function checkVariationChange({ flag, next, session, hasVariationsInBody }
       wrongValues,
     );
   }
+}
 
+// Replacing the variation list must not strand a config that still serves a variation we remove.
+async function checkVariationInUse({ flag, next, session }) {
   const keptKeys = new Set(next.variations.map((variation) => variation.key));
   const removedKeys = new Set(
     flag.variations.map((variation) => variation.key).filter((key) => !keptKeys.has(key)),
@@ -312,7 +317,8 @@ export async function patchFlag({ project, flagKey, actor, body }) {
     commentRequired: hasVariationsInBody,
     rejectArchived: true,
     nextState: (state) => ({ ...state, ...changes }),
-    check: (context) => checkVariationChange({ ...context, hasVariationsInBody }),
+    validate: hasVariationsInBody ? validateVariationChange : undefined,
+    check: hasVariationsInBody ? checkVariationInUse : undefined,
   });
   return { flag: await getFlagDetail(project.id, flagKey), changed: result.changed };
 }

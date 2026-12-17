@@ -307,6 +307,20 @@ describe('PATCH /projects/:projectId/flags/:flagKey', () => {
   }
   const patch = (user, url, body) => api('patch', user, url).send(body);
 
+  it('answers 400 for boolean variations before asking for the comment', async () => {
+    const { owner, url } = await setup();
+
+    const res = await patch(owner, url, {
+      expectedVersion: 1,
+      variations: [
+        { key: 'true', value: true },
+        { key: 'false', value: false },
+      ],
+    });
+
+    expectErrorEnvelope(res, 400, 'VALIDATION_FAILED');
+  });
+
   it('updates metadata, bumps the flag version and writes a flag.updated audit event', async () => {
     const { owner, project, url } = await setup();
 

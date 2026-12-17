@@ -14,6 +14,35 @@ export async function createProject(req, res) {
   res.status(201).json({ data: result });
 }
 
+export async function getProject(req, res) {
+  res.json({ data: await projectService.getProjectDetail(req.project.id, req.role) });
+}
+
+export async function renameProject(req, res) {
+  await projectService.renameProject(req.project.id, req.validated.body.name);
+  res.json({ data: await projectService.getProjectDetail(req.project.id, req.role) });
+}
+
+export async function addMember(req, res) {
+  const member = await projectService.addMember(req.project.id, req.validated.body);
+  res.status(201).json({ data: member });
+}
+
+export async function changeMemberRole(req, res) {
+  const { userId } = req.validated.params;
+  const member = await projectService.changeMemberRole(
+    req.project.id,
+    userId,
+    req.validated.body.role,
+  );
+  res.json({ data: member });
+}
+
+export async function removeMember(req, res) {
+  await projectService.removeMember(req.project.id, req.validated.params.userId);
+  res.status(204).end();
+}
+
 export async function listEnvironments(req, res) {
   res.json({ data: await environmentService.listEnvironments(req.project.id) });
 }

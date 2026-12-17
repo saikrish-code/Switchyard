@@ -2,8 +2,8 @@ import mongoose from 'mongoose';
 
 const { Mixed, ObjectId } = mongoose.Schema.Types;
 
-// Append-only (SPEC section 3, ADR 003): nothing updates or deletes these. Only SDK key rotation
-// writes events for now; config and flag changes arrive with their endpoints and use the same model.
+// Append-only (SPEC section 3, ADR 003): nothing updates or deletes these. SDK key rotation and every
+// config and flag change write events here, always in the same transaction as the change.
 const auditEventSchema = new mongoose.Schema(
   {
     projectId: { type: ObjectId, ref: 'Project', required: true },

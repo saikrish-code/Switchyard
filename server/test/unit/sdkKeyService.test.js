@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  generateSdkKey,
-  hashSdkKey,
-  looksLikeSdkKey,
-  verifySdkKey,
-} from '../../src/services/sdkKeyService.js';
+import { generateSdkKey, hashSdkKey, looksLikeSdkKey } from '../../src/services/sdkKeyService.js';
 
 const base64url = /^[A-Za-z0-9_-]+$/;
 
@@ -59,38 +54,6 @@ describe('hashSdkKey', () => {
   it('gives different hashes for keys that differ by one character', () => {
     expect(hashSdkKey('sy_dev_aaaa')).not.toBe(hashSdkKey('sy_dev_aaab'));
   });
-});
-
-describe('verifySdkKey', () => {
-  const { sdkKey: key, hash } = generateSdkKey('production');
-
-  it('accepts the key that produced the hash', () => {
-    expect(verifySdkKey(key, hash)).toBe(true);
-  });
-
-  it('rejects another key, a truncated key and a key with extra characters', () => {
-    expect(verifySdkKey(generateSdkKey('production').sdkKey, hash)).toBe(false);
-    expect(verifySdkKey(key.slice(0, -1), hash)).toBe(false);
-    expect(verifySdkKey(`${key}x`, hash)).toBe(false);
-  });
-
-  it('rejects the hash itself presented as if it were the key', () => {
-    expect(verifySdkKey(hash, hash)).toBe(false);
-  });
-
-  it.each([[undefined], [null], [42], [{}], [['a']]])(
-    'returns false, not an exception, for the key %j',
-    (bad) => {
-      expect(verifySdkKey(bad, hash)).toBe(false);
-    },
-  );
-
-  it.each([[undefined], [null], [''], ['not-hex'], ['abcd']])(
-    'returns false, not an exception, for the stored hash %j',
-    (bad) => {
-      expect(verifySdkKey(key, bad)).toBe(false);
-    },
-  );
 });
 
 describe('looksLikeSdkKey', () => {
