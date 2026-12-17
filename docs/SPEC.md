@@ -415,7 +415,8 @@ Each step appends a human-readable string to `trace`.
 - Steps 4 and 5 with a rollout but no usable `targetingKey` (absent, not a string, or empty) return `offVariation` with
   `ERROR / TARGETING_KEY_MISSING`. Evaluation stops there and does not try later rules.
 - Step 3 is skipped when there is no usable `targetingKey`.
-- If stored data is inconsistent (config missing, a variation key that does not exist, weights that do not reach 10000), the
+- If stored data is inconsistent (config missing, a variation key that does not exist, weights that do not reach 10000, a
+  rule with no clauses, an unknown operator or a clause value of the wrong type), the
   result is `value: null, variation: null`, `ERROR / INVALID_CONFIG`. Write validation should make this unreachable, but
   the evaluator must not throw `[D7]`.
 

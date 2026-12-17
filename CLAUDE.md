@@ -75,6 +75,7 @@ npm workspaces, run from the repo root. Keep this table in step with `package.js
 | `npm test` | all server and client tests |
 | `npm test -w server` | server tests only |
 | `npm test -w client` | client tests only |
+| `npm run coverage` | server tests with coverage of `server/src/evaluator` (thresholds: 100% lines, statements and functions) |
 | `npm run lint` | ESLint, then a Prettier check (Markdown is excluded: docs are hand-formatted) |
 | `npm run format` | Prettier write |
 | `npm run build` | production client build |
