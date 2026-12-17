@@ -52,7 +52,7 @@ server/
     middleware/     auth, membership and role, validation, rate limits, error handler
     lib/            small helpers such as AppError
     app.js          builds the Express app without listening, so Supertest can import it
-    index.js        validates env, connects to MongoDB, listens
+    server.js       loads env, connects to MongoDB, listens, shuts down cleanly on SIGINT/SIGTERM
   test/
     unit/           evaluator, domain
     integration/    API tests against MongoMemoryReplSet
@@ -66,8 +66,7 @@ Dependencies point one way: routes, controllers, services, then models, domain a
 
 ## Commands
 
-npm workspaces, run from the repo root. These scripts do not exist until the scaffolding task adds them. Keep this table in
-step with `package.json`.
+npm workspaces, run from the repo root. Keep this table in step with `package.json`.
 
 | Command | Purpose |
 | --- | --- |
@@ -76,9 +75,12 @@ step with `package.json`.
 | `npm test` | all server and client tests |
 | `npm test -w server` | server tests only |
 | `npm test -w client` | client tests only |
-| `npm run test:e2e` | Playwright suite |
-| `npm run lint` | ESLint and Prettier check |
+| `npm run lint` | ESLint, then a Prettier check (Markdown is excluded: docs are hand-formatted) |
+| `npm run format` | Prettier write |
 | `npm run build` | production client build |
+
+`npm run test:e2e` (Playwright) is added with the e2e suite. CI (`.github/workflows/ci.yml`) runs install, lint, both test suites
+and the build.
 
 Local setup copies `server/.env.example` to `server/.env`. `MONGODB_URI` must point to a replica set (Atlas works; a
 standalone `mongod` does not, because we use transactions).

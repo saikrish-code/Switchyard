@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+*.log
+
+# Config and secrets: only .env.example is tracked.
+.env
+.env.*
+!.env.example
+
+# Tool output
+playwright-report/
+test-results/
+.vercel/
+.claude/settings.local.json
+.DS_Store

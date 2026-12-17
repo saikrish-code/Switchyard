@@ -375,7 +375,10 @@ A compiled config is exactly what `evaluate` needs and nothing else (no descript
 
 | Method and path | Auth | Success | Errors |
 | --- | --- | --- | --- |
-| GET `/healthz` (root, not under `/api/v1`) | none | 200 `{ "status": "ok" }` when MongoDB answers a ping | 503 SERVICE_UNAVAILABLE |
+| GET `/healthz` (root, not under `/api/v1`) | none | 200 `{ "status": "ok", "db": "up" }` when MongoDB answers a ping | 503 `{ "status": "degraded", "db": "down" }` |
+
+`/healthz` is not wrapped in the `{ data }` envelope, so load balancers and uptime checks can read it without parsing. It sends
+`Cache-Control: no-store`, is not request-logged, and never reports error details.
 
 ## 5. Evaluation algorithm
 
@@ -592,6 +595,9 @@ Limits marked * are from the brief. The others are ours, added because the input
 | `flagKeys` per evaluate request | 100 |
 | `search` | 100 characters |
 | Email, password | 254 characters, 8-72 **bytes** (bcrypt ignores everything past byte 72) |
+
+Until the config and SDK endpoints exist, one global 16 KB JSON limit applies. Those endpoints then raise it per router to the
+values above.
 
 The body limit is also a data-integrity limit. The per-item limits alone allow 100,000 clause values, about 24 MB, which
 is above MongoDB's 16 MB document limit. Audit events store the state twice plus a diff.

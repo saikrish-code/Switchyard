@@ -1,0 +1,6 @@
+node_modules
+dist
+coverage
+package-lock.json
+# Docs are hand-formatted (wide tables); Prettier would rewrap them.
+*.md
