@@ -12,7 +12,11 @@ export function useTestDb() {
   let replSet;
 
   beforeAll(async () => {
-    replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+    replSet = await MongoMemoryReplSet.create({
+      replSet: { count: 1 },
+      // The library default is 30 s, which a loaded machine can exceed while it elects a primary.
+      instanceOpts: [{ launchTimeout: 120_000 }],
+    });
     await mongoose.connect(replSet.getUri());
     // Models are registered when the test file imports the app, so build their indexes now:
     // unique constraints must hold in tests exactly as they do in production.
