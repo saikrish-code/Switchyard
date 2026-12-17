@@ -7,9 +7,9 @@ import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.j
 import { apiRouter } from './routes/api.js';
 import { healthRouter } from './routes/health.js';
 
-// Scaffold default. SPEC section 8 sets 512 KB for the dashboard API and 32 KB for the SDK API;
-// those are applied per router when the config and SDK endpoints land.
-const JSON_BODY_LIMIT = '16kb';
+// SPEC section 8. The SDK API gets its own 32 KB limit when it is built. The limit also protects data
+// integrity: a config at the per-item limits would otherwise outgrow MongoDB's 16 MB document size.
+const DASHBOARD_JSON_LIMIT = '512kb';
 
 /**
  * Builds the app without listening, so tests (Supertest) and server.js share one setup.
@@ -25,10 +25,9 @@ export function createApp({ config, connection, logger = createLogger(config) })
   app.use(requestLogger(logger));
   app.use(helmet());
   app.use(cookieParser());
-  app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   app.use(healthRouter({ connection }));
-  app.use('/api/v1', apiRouter({ config }));
+  app.use('/api/v1', express.json({ limit: DASHBOARD_JSON_LIMIT }), apiRouter({ config }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler({ exposeStack: !config.isProduction }));

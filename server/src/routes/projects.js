@@ -4,6 +4,8 @@ import { requireRole } from '../middleware/requireRole.js';
 import { validate } from '../middleware/validate.js';
 import { projectParams } from '../schemas/common.js';
 import { createProjectBody, environmentParams } from '../schemas/projects.js';
+import { auditRouter } from './audit.js';
+import { flagsRouter } from './flags.js';
 
 // Check order follows SPEC section 4: authentication, schema, membership (404), role (403).
 export function projectsRouter({ requireAuth }) {
@@ -25,6 +27,9 @@ export function projectsRouter({ requireAuth }) {
     requireRole('owner'),
     controller.rotateSdkKey,
   );
+
+  router.use('/:projectId/flags', flagsRouter());
+  router.use('/:projectId/audit', auditRouter());
 
   return router;
 }

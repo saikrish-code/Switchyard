@@ -66,6 +66,7 @@ export function createErrorHandler({ exposeStack }) {
         code: appError.code,
         message: appError.message,
         details: appError.details,
+        ...appError.extra,
         requestId: req.id,
         ...(exposeStack && isServerError && err?.stack ? { stack: err.stack } : {}),
       },

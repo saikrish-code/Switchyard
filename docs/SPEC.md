@@ -142,6 +142,7 @@ Indexes: `{ projectId: 1, key: 1 }` unique; `{ sdkKeyHash: 1 }` unique, used to 
 | archivedAt | date or null | null means active |
 | version | integer | starts at 1, incremented by 1 on every PATCH, archive or restore that changes something; config writes do not touch it `[Q2]` |
 | lastConfigChangeAt | date | updated in the same transaction as every config write `[D13]` |
+| createdBy | ObjectId | ref users; set by the server on creation, never accepted from the client `[D17]` |
 
 Indexes: `{ projectId: 1, key: 1 }` unique (archived flags keep their key reserved); `{ projectId: 1, tags: 1 }`.
 
@@ -237,6 +238,7 @@ These are not repeated in the tables.
 | --- | --- | --- |
 | 400 | VALIDATION_FAILED | the body, query or path parameters fail the schema; `details` has one entry per problem |
 | 400 | INVALID_JSON | the body is not parseable JSON |
+| 400 | IMMUTABLE_FIELD | the body sets a field that can never change after creation (a flag's `key` or `type`); `details` names each field |
 | 400 | INVALID_ID | an identifier that MongoDB cannot cast (for example a malformed ObjectId) |
 | 401 | UNAUTHENTICATED | cookie missing, invalid or expired (every cookie and role endpoint) |
 | 403 | FORBIDDEN | member without the required role |
@@ -295,7 +297,7 @@ after authentication, and the per-email login limit runs after schema validation
 - `search` is a case-insensitive substring match on key and name. Input is escaped before it reaches MongoDB. `tag` is an
   exact match. Results are sorted newest first, then by `_id`.
 - `status=active` means "not archived", so it includes stale flags. `stale` excludes archived flags.
-- `type` and `key` cannot be patched. Sending them is a 400 (unknown field).
+- `type` and `key` cannot be patched. Sending either is a 400 `IMMUTABLE_FIELD` (the same code even when the value is unchanged), checked before the rest of the body `[D17]`. Every other field the client does not own (`version`, `projectId`, `createdBy`, `archivedAt`) is an unknown field: 400 `VALIDATION_FAILED`. Request schemas are strict allow-lists, never block-lists.
 - `variations` in a PATCH replaces the whole array. Boolean variations cannot be changed. Removing or renaming a variation
   that any config references is rejected with `VARIATION_IN_USE`, and `details` lists each reference.
 
@@ -594,6 +596,8 @@ Limits marked * are from the brief. The others are ours, added because the input
 | Individual target values per config | 5000 in total, 256 characters each |
 | Clause string value, attribute name | 256 characters, 100 characters |
 | Variations per flag | 2-20 |
+| Rule description | 200 characters `[D17]` |
+| Targets | one target list per variation; a targeting key appears in only one target; rule ids are unique `[D17]` |
 | Variation key | `^[a-z0-9][a-z0-9._-]{0,63}$` (one character allowed, so A/B tests can use `a` and `b`) |
 | Variation value | string 4096 characters; number finite; json an object or array up to 8192 bytes with no key starting with `$` |
 | Tags per flag | 20, each `^[a-z0-9][a-z0-9-]{0,31}$` |
@@ -604,8 +608,7 @@ Limits marked * are from the brief. The others are ours, added because the input
 | Email | 254 characters |
 | Password | at least 8 characters, at most 72 **bytes** (bcrypt ignores everything past byte 72); no other composition rules |
 
-Until the config and SDK endpoints exist, one global 16 KB JSON limit applies. Those endpoints then raise it per router to the
-values above.
+The dashboard API (`/api/v1`) parses JSON up to 512 KB. The SDK API gets its own 32 KB parser when it is built.
 
 The body limit is also a data-integrity limit. The per-item limits alone allow 100,000 clause values, about 24 MB, which
 is above MongoDB's 16 MB document limit. Audit events store the state twice plus a diff.
@@ -723,6 +726,8 @@ owner can overturn any of them.
 | D14 | Role permissions are not defined. | The matrix in section 9. Editors can change production, guarded by the required comment. |
 | D15 | Status codes for semantic errors are not given. | 400 for shape, 422 for a well-formed config that does not fit the flag. |
 | D16 | Archived flags and their configs could stay editable. | Rejected with 409 FLAG_ARCHIVED. Restore first. |
+
+| D17 | Implementation details the brief left open: who created a flag, how an immutable field is reported, how big a rule description is, and duplicate targets. | Flags store `createdBy`. `key` and `type` in a PATCH answer `IMMUTABLE_FIELD`. Rule descriptions are limited to 200 characters. A targeting key can sit in one target only, and each variation has one target list. Rule `id` is a UUID the server assigns when the client omits it. |
 
 ## 12. Scope decisions
 

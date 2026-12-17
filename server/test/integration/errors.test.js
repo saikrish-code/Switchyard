@@ -41,10 +41,10 @@ describe('error envelope', () => {
     expect(res.body.error).toMatchObject({ code: 'INVALID_JSON', details: [] });
   });
 
-  it('returns 413 PAYLOAD_TOO_LARGE for a body over the 16 KB limit', async () => {
+  it('returns 413 PAYLOAD_TOO_LARGE for a body over the 512 KB limit', async () => {
     const res = await request(app)
       .post('/api/v1/anything')
-      .send({ blob: 'x'.repeat(20 * 1024) });
+      .send({ blob: 'x'.repeat(600 * 1024) });
 
     expect(res.status).toBe(413);
     expect(res.body.error.code).toBe('PAYLOAD_TOO_LARGE');

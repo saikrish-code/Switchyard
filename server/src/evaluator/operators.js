@@ -10,9 +10,9 @@ const anyValue = (check) => (actual, values) => values.some((value) => check(act
 // `attribute` says which attribute types an operator supports, `value` which clause values it
 // accepts, `count` how many values it takes. Every `test(actual, values)` returns a boolean.
 // There is no regex operator: user-supplied patterns would allow ReDoS (SPEC section 5).
-const SCALAR = { attribute: isScalar, value: isScalar };
-const TEXT = { attribute: isString, value: isString };
-const NUMBER = { attribute: isNumber, value: isNumber, count: 'one' };
+const SCALAR = { attribute: isScalar, value: isScalar, valueType: 'scalar' };
+const TEXT = { attribute: isString, value: isString, valueType: 'text' };
+const NUMBER = { attribute: isNumber, value: isNumber, valueType: 'number', count: 'one' };
 
 const OPERATORS = Object.freeze({
   equals: { ...SCALAR, count: 'one', test: isListed },
@@ -33,6 +33,20 @@ const OPERATORS = Object.freeze({
 });
 
 export const OPERATOR_NAMES = Object.freeze(Object.keys(OPERATORS));
+
+/**
+ * What each operator accepts, for code that validates clauses before they are stored, so request
+ * validation and evaluation cannot disagree. count: 'one' = exactly one value, 'many' = one or more.
+ * valueType: 'scalar' = string, number or boolean; 'text' = string; 'number' = finite number.
+ */
+export const OPERATOR_SHAPES = Object.freeze(
+  Object.fromEntries(
+    Object.entries(OPERATORS).map(([name, { count, valueType }]) => [
+      name,
+      Object.freeze({ count, valueType }),
+    ]),
+  ),
+);
 
 // Describes what is wrong with the clause itself, or returns null. Stored data is never trusted.
 function clauseProblem(clause) {
