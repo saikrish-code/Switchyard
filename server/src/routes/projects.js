@@ -1,0 +1,30 @@
+import { Router } from 'express';
+import * as controller from '../controllers/projectController.js';
+import { requireRole } from '../middleware/requireRole.js';
+import { validate } from '../middleware/validate.js';
+import { projectParams } from '../schemas/common.js';
+import { createProjectBody, environmentParams } from '../schemas/projects.js';
+
+// Check order follows SPEC section 4: authentication, schema, membership (404), role (403).
+export function projectsRouter({ requireAuth }) {
+  const router = Router();
+  router.use(requireAuth);
+
+  router.get('/', controller.listProjects);
+  router.post('/', validate({ body: createProjectBody }), controller.createProject);
+
+  router.get(
+    '/:projectId/environments',
+    validate({ params: projectParams }),
+    requireRole('viewer'),
+    controller.listEnvironments,
+  );
+  router.post(
+    '/:projectId/environments/:envKey/sdk-key/rotate',
+    validate({ params: environmentParams }),
+    requireRole('owner'),
+    controller.rotateSdkKey,
+  );
+
+  return router;
+}

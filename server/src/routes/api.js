@@ -4,6 +4,7 @@ import { createRequireAuth } from '../middleware/requireAuth.js';
 import { createAuthService } from '../services/authService.js';
 import { createTokenService } from '../services/tokenService.js';
 import { authRouter } from './auth.js';
+import { projectsRouter } from './projects.js';
 
 /** Everything under /api/v1. Builds the shared pieces once and hands them to each feature router. */
 export function apiRouter({ config }) {
@@ -20,5 +21,6 @@ export function apiRouter({ config }) {
   });
 
   router.use('/auth', authRouter({ config, authService, tokens, sessionCookie, requireAuth }));
+  router.use('/projects', projectsRouter({ requireAuth }));
   return router;
 }
