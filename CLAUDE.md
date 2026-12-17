@@ -33,7 +33,8 @@ This is the target structure. Create folders when they are first needed.
 ```text
 client/
   src/
-    api/            fetch wrapper and TanStack Query hooks, one file per resource
+    api/            fetch wrapper (ApiError, 401 handling), query keys and TanStack Query hooks, one file per resource
+    app/            providers and view-wide state that is not server data (active environment)
     components/     shared UI used by more than one feature
     features/       auth, projects, flags, targeting, simulator, playground, audit, settings
     pages/          one component per route; composes features, holds no business logic

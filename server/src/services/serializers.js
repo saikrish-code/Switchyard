@@ -1,4 +1,5 @@
 import { expectedLifetimeDays } from '../domain/lifecycle.js';
+import { rolloutPercent } from '../domain/rollout.js';
 
 // What the API returns. Raw documents never leave the service layer: these functions pick the
 // fields, so a new field on a model is not exposed until someone decides it should be.
@@ -52,6 +53,7 @@ export function environmentSummaries(environments, configs) {
     return {
       key: environment.key,
       enabled: config?.enabled ?? false,
+      rolloutPercent: config ? rolloutPercent(config) : null,
       version: config?.version ?? null,
       updatedAt: config?.updatedAt ?? null,
     };

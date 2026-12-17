@@ -8,5 +8,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  // The theme and the chosen environment are remembered in localStorage: one test must not set the other's.
+  localStorage.clear();
 });
 afterAll(() => server.close());

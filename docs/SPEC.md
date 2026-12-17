@@ -293,7 +293,9 @@ after authentication, and the per-email login limit runs after schema validation
 | POST `/api/v1/projects/:projectId/flags/:flagKey/restore` | editor | `{ expectedVersion, comment }` | 200 flag, `meta: { changed }` | 409 VERSION_CONFLICT, 422 COMMENT_REQUIRED |
 
 - `FlagSummary` is the flag without variation values, plus
-  `environments: [{ key, enabled, version, updatedAt }]` and `staleness: { stale, reasons: [string] }`.
+  `environments: [{ key, enabled, rolloutPercent, version, updatedAt }]` and `staleness: { stale, reasons: [string] }`.
+- `rolloutPercent` is the share of fallthrough traffic served something other than the off variation, from 0 to 100 with two
+  decimals. It is `null` when the config is disabled. Targets and rules are exceptions and are not counted `[Q6]`.
 - `search` is a case-insensitive substring match on key and name. Input is escaped before it reaches MongoDB. `tag` is an
   exact match. Results are sorted newest first, then by `_id`.
 - `status=active` means "not archived", so it includes stale flags. `stale` excludes archived flags.
@@ -691,8 +693,8 @@ the invalid names (never the values) if any check fails.
 | --- | --- | --- |
 | Login | `/login` | sign in, then return to the requested page |
 | Register | `/register` | create an account |
-| Projects | `/projects` | list and create projects; shows new SDK keys once |
-| ProjectDashboard | `/projects/:projectId` | flag list with search, tag and status filters, pagination, stale badges, create flag |
+| Projects | `/projects` | list and create projects; shows new SDK keys once, in a dialog that Escape and clicks outside cannot dismiss |
+| ProjectDashboard | `/projects/:projectId` | five summary cards, flag table (per-environment state with rollout percentage, last change, stale badge), search, tag and status filters kept in the URL, pagination, create flag, and a "Recent changes" rail |
 | FlagDetail | `/projects/:projectId/flags/:flagKey` | header with metadata, archive and restore (both ask for a comment), plus four tabs |
 | - Targeting tab | `?tab=targeting&env=development` | toggle, targets, rules, fallthrough and off variation for one environment |
 | - Variations tab | `?tab=variations` | view and edit variations; saving asks for a comment |
@@ -711,6 +713,28 @@ Rules for every page:
 - Leaving the Targeting tab with unsaved changes asks for confirmation.
 - Clause inputs keep the value's type (string, number or boolean), because comparison is strict.
 - Forms have labels, dialogs trap focus, everything works by keyboard, and motion respects `prefers-reduced-motion`.
+
+### App shell, data layer and the dashboard
+
+- **Shell.** Every signed-in page sits in one frame: a header, a sidebar with a project switcher, and the page. Signed-out
+  visitors are sent to `/login?next=<page>` and come back to it after signing in. `next` must be a path on this site.
+- **Environment switcher.** The header chooses the environment the UI is about (development by default, remembered in
+  `localStorage`). Whenever production is chosen on a project page there is a 3 px red strip across the top of the window
+  and a PRODUCTION badge in the header. The project list is not about an environment, so it shows neither.
+- **API client.** `client/src/api/client.js` is the only code that calls `fetch`. It sends the session cookie, parses the
+  error envelope into an `ApiError` (`status`, `code`, `message`, `details`, `requestId`, and `current` for a version
+  conflict), and turns a network failure or a non-JSON answer into an `ApiError` too. A 401 `UNAUTHENTICATED` ends the session
+  in the cache, and the route guard redirects to `/login`. Wrong credentials are also a 401, with another code, and do not.
+- **Queries.** One hook per resource in `client/src/api` (`useAuth`, `useProjects`, `useFlags`, `useFlagConfig`, `useAudit`).
+  Keys are nested under the project, so a flag write invalidates the list, the totals and every config with one call.
+  Lists keep the previous page on screen while the next loads. Signing in or out drops everything cached except the session.
+- **Forms.** React Hook Form with a Zod schema that repeats the server's rules, so mistakes show before a request is sent. What
+  the server still rejects is shown under the field named by `details[].path`, or above the button when it names none.
+- **Summary cards.** Total flags is the number of non-archived flags. On in production counts flags enabled there, partial
+  rollouts included. Partial rollouts are enabled in production at less than 100%. Stale uses the API's `staleness`. Changes in
+  24h counts audit events in the last 24 hours among the newest 100; it shows "100+" when all 100 are that recent and more exist.
+- **Shortcuts.** `/` focuses search and `c` opens Create flag (editors and owners only). Neither fires while typing in a field
+  or while a dialog is open.
 
 ### Design system
 
@@ -758,7 +782,7 @@ owner can overturn any of them.
 
 ## 12. Scope decisions
 
-The brief left these open. The owner approved all four on 2026-12-17.
+The brief left these open. The owner approved Q1 to Q4 on 2026-12-17. Q5 came with the seed script. Q6 and Q7 were added while building the dashboard and wait for the owner.
 
 | # | Problem | Decision |
 | --- | --- | --- |
@@ -767,3 +791,5 @@ The brief left these open. The owner approved all four on 2026-12-17.
 | Q3 | The brief named tools but no language. | JavaScript with JSDoc types on the evaluator and service boundaries. Zod validates input at runtime, and the server needs no build step. |
 | Q4 | The Vercel rewrite implies a separate API host, which was not named. | One long-running Node instance on a host such as Render or Railway. The provider is chosen at deployment, and `TRUST_PROXY_HOPS` is set for it then. |
 | Q5 | A reviewer needs realistic data to try the app. | `npm run seed` creates a demo user (`demo@switchyard.dev`), a "Demo Shop" project, six flags and audit history through the normal services. Development only: it refuses to run when `NODE_ENV=production`, and re-running replaces the previous demo project. |
+| Q6 | The dashboard shows each flag's rollout percentage per environment, but the flag list exposed only on or off. | Added `rolloutPercent` to each entry of `FlagSummary.environments`, worked out by a pure function from the config. No new endpoint and no stored field. Pending owner approval. |
+| Q7 | The client had no form validation library. | Added `zod` and `@hookform/resolvers` to the client, next to React Hook Form from the stack. Zod is already the server's validator, so the browser and the API share one vocabulary. Pending owner approval. |

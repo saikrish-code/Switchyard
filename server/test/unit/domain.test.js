@@ -7,6 +7,7 @@ import {
 import { diffStates } from '../../src/domain/diff.js';
 import { toFlagState, variationsInUse } from '../../src/domain/flagState.js';
 import { expectedLifetimeDays } from '../../src/domain/lifecycle.js';
+import { rolloutPercent } from '../../src/domain/rollout.js';
 import { computeStaleness, variationsServedBy } from '../../src/domain/staleness.js';
 import { variationValueProblem } from '../../src/domain/variationValue.js';
 
@@ -450,5 +451,67 @@ describe('variationValueProblem', () => {
 
     expect(variationValueProblem('json', justUnder)).toBeNull();
     expect(variationValueProblem('json', over)).toMatch(/at most 8192 bytes/);
+  });
+});
+
+describe('rolloutPercent', () => {
+  const config = (overrides) => ({
+    enabled: true,
+    offVariation: 'false',
+    fallthrough: { variation: 'true' },
+    ...overrides,
+  });
+  const rollout = (...entries) => ({
+    rollout: entries.map(([variation, weight]) => ({ variation, weight })),
+  });
+
+  it.each([
+    ['null when disabled', config({ enabled: false }), null],
+    ['100 when the fallthrough serves a non-off variation', config(), 100],
+    [
+      '0 when the fallthrough serves the off variation',
+      config({ fallthrough: { variation: 'false' } }),
+      0,
+    ],
+    [
+      'the share not served the off variation',
+      config({ fallthrough: rollout(['true', 2500], ['false', 7500]) }),
+      25,
+    ],
+    [
+      '100 for a rollout that never serves the off variation',
+      config({ fallthrough: rollout(['true', 10000], ['false', 0]) }),
+      100,
+    ],
+    [
+      '0 for a rollout that only serves the off variation',
+      config({ fallthrough: rollout(['true', 0], ['false', 10000]) }),
+      0,
+    ],
+    [
+      'two decimals of precision',
+      config({ fallthrough: rollout(['true', 1], ['false', 9999]) }),
+      0.01,
+    ],
+    [
+      'the sum over several variations',
+      config({
+        offVariation: 'control',
+        fallthrough: rollout(['a', 2000], ['b', 3000], ['control', 5000]),
+      }),
+      50,
+    ],
+  ])('is %s', (_label, input, expected) => {
+    expect(rolloutPercent(input)).toBe(expected);
+  });
+
+  it('ignores targets and rules: they are exceptions to the default', () => {
+    const withRules = config({
+      targets: [{ variation: 'true', values: ['a'] }],
+      rules: [{}],
+      fallthrough: { variation: 'false' },
+    });
+
+    expect(rolloutPercent(withRules)).toBe(0);
   });
 });

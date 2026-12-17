@@ -209,11 +209,49 @@ describe('GET /projects/:projectId/flags', () => {
     const [item] = (await list(owner, project.id)).body.data;
 
     expect(item.environments).toEqual([
-      { key: 'development', enabled: false, version: 1, updatedAt: expect.any(String) },
-      { key: 'production', enabled: false, version: 1, updatedAt: expect.any(String) },
+      {
+        key: 'development',
+        enabled: false,
+        rolloutPercent: null,
+        version: 1,
+        updatedAt: expect.any(String),
+      },
+      {
+        key: 'production',
+        enabled: false,
+        rolloutPercent: null,
+        version: 1,
+        updatedAt: expect.any(String),
+      },
     ]);
     expect(item.staleness).toEqual({ stale: false, reasons: [] });
     expect(item.variations).toEqual([{ key: 'true' }, { key: 'false' }]);
+  });
+
+  it('reports how far each environment is rolled out', async () => {
+    const { owner, project } = await seed();
+    const config = {
+      expectedVersion: 1,
+      comment: 'ramp',
+      enabled: true,
+      offVariation: 'false',
+      targets: [],
+      rules: [],
+      fallthrough: {
+        rollout: [
+          { variation: 'true', weight: 2500 },
+          { variation: 'false', weight: 7500 },
+        ],
+      },
+    };
+    await api('put', owner, `${flagsUrl(project.id)}/flag-1/configs/production`).send(config);
+
+    const flag = (await list(owner, project.id, '?search=flag-1')).body.data[0];
+
+    expect(flag.environments.map((e) => [e.key, e.enabled, e.rolloutPercent])).toEqual([
+      ['development', false, null],
+      ['production', true, 25],
+    ]);
   });
 
   it('filters by tag and by search on key or name, treating search as plain text', async () => {
