@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { decodeCursor, encodeCursor } from '../../src/lib/cursor.js';
 import { listAuditQuery } from '../../src/schemas/audit.js';
 import { putConfigBody, toggleBody } from '../../src/schemas/configs.js';
+import {
+  playgroundEvaluateBody,
+  sdkEvaluateBody,
+  simulateBody,
+} from '../../src/schemas/evaluation.js';
 import { createFlagBody, listFlagsQuery, patchFlagBody } from '../../src/schemas/flags.js';
 
 /** Runs a schema and returns { ok, paths, data } so tests can assert on the path-level details. */
@@ -645,5 +650,113 @@ describe('listAuditQuery and cursors', () => {
   ])('rejects the cursor %j', (cursor) => {
     expect(decodeCursor(cursor)).toBeNull();
     expect(run(listAuditQuery, { cursor }).paths).toEqual(['cursor']);
+  });
+});
+
+describe('evaluation schemas', () => {
+  const sdk = (body) => run(sdkEvaluateBody, body);
+
+  it('accepts a flat context of strings, numbers, booleans and null', () => {
+    expect(sdk({ context: { targetingKey: 'u1', age: 31, beta: true, plan: null } }).ok).toBe(true);
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['null', null],
+    ['an array', ['a']],
+    ['a string', 'x'],
+  ])('rejects a context that is %s', (_label, context) => {
+    expect(sdk({ context }).paths).toEqual(['context']);
+  });
+
+  it.each([
+    ['an object', { a: {} }],
+    ['an array', { a: [1] }],
+  ])('rejects a nested attribute that is %s, naming it', (_label, context) => {
+    expect(sdk({ context }).paths).toEqual(['context.a']);
+  });
+
+  it('limits the context to 8192 bytes of JSON, counted in UTF-8 bytes', () => {
+    const sized = (bytes) => ({ context: { v: 'x'.repeat(bytes - '{"v":""}'.length) } });
+
+    expect(sdk(sized(8192)).ok).toBe(true);
+    expect(sdk(sized(8193)).paths).toEqual(['context']);
+    // 'é' is two bytes, so 4100 of them are 8200 bytes but only 4100 characters.
+    expect(sdk({ context: { v: 'é'.repeat(4100) } }).ok).toBe(false);
+  });
+
+  it('keeps an own __proto__ attribute as plain data and does not change the prototype', () => {
+    const context = JSON.parse('{"__proto__": "x", "targetingKey": "u1"}');
+
+    const result = sdk({ context });
+
+    expect(result.ok).toBe(true);
+    expect(result.data.context).toBe(context);
+    expect(Object.getPrototypeOf(result.data.context)).toBe(Object.prototype);
+  });
+
+  it('limits flagKeys to 100 and removes repeats', () => {
+    const keys = (count) => Array.from({ length: count }, (_, i) => `flag-${i}`);
+
+    expect(sdk({ context: {}, flagKeys: keys(100) }).ok).toBe(true);
+    expect(sdk({ context: {}, flagKeys: keys(101) }).paths).toEqual(['flagKeys']);
+    expect(sdk({ context: {}, flagKeys: ['a', 'b', 'a'] }).data.flagKeys).toEqual(['a', 'b']);
+    expect(sdk({ context: {}, flagKeys: [''] }).ok).toBe(false);
+  });
+
+  it('rejects unknown fields', () => {
+    expect(sdk({ context: {}, environmentKey: 'production' }).paths).toEqual(['environmentKey']);
+  });
+
+  it('requires environmentKey in the playground body', () => {
+    expect(run(playgroundEvaluateBody, { context: {} }).paths).toEqual(['environmentKey']);
+    expect(run(playgroundEvaluateBody, { environmentKey: 'production', context: {} }).ok).toBe(
+      true,
+    );
+  });
+
+  describe('simulateBody', () => {
+    const rollout = [
+      { variation: 'on', weight: 1000 },
+      { variation: 'off', weight: 9000 },
+    ];
+    const simulate = (overrides) =>
+      run(simulateBody, { environmentKey: 'production', rollout, sampleSize: 1000, ...overrides });
+
+    it('accepts a valid body', () => {
+      expect(simulate({}).ok).toBe(true);
+    });
+
+    it.each([
+      [100, true],
+      [99, false],
+      [50000, true],
+      [50001, false],
+      [1000.5, false],
+      ['1000', false],
+      [undefined, false],
+    ])('sampleSize %j: valid = %s', (sampleSize, valid) => {
+      expect(simulate({ sampleSize }).ok).toBe(valid);
+    });
+
+    it('applies the rollout rules: weights add up to 10000, each variation once', () => {
+      expect(
+        simulate({
+          rollout: [
+            { variation: 'on', weight: 1000 },
+            { variation: 'off', weight: 8000 },
+          ],
+        }).paths,
+      ).toEqual(['rollout']);
+      expect(
+        simulate({
+          rollout: [
+            { variation: 'on', weight: 5000 },
+            { variation: 'on', weight: 5000 },
+          ],
+        }).paths,
+      ).toEqual(['rollout.1.variation']);
+      expect(simulate({ rollout: [] }).ok).toBe(false);
+    });
   });
 });

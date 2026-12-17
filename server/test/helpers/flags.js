@@ -5,11 +5,14 @@ export const flagsUrl = (projectId) => `/api/v1/projects/${projectId}/flags`;
 export const configUrl = (projectId, flagKey, envKey) =>
   `${flagsUrl(projectId)}/${flagKey}/configs/${envKey}`;
 
-/** A signed-in owner with a project that has both environments. */
+/** A signed-in owner with a project that has both environments. `sdkKeys` are the raw keys, shown once at creation. */
 export async function setupProject(app) {
   const owner = await signUp(app);
-  const { project } = await createProjectAs(app, owner);
-  return { owner, project };
+  const { project, environments } = await createProjectAs(app, owner);
+  const sdkKeys = Object.fromEntries(
+    environments.map((environment) => [environment.key, environment.sdkKey]),
+  );
+  return { owner, project, sdkKeys };
 }
 
 /** Creates a flag through the real API. Defaults to a boolean release flag; `overrides` win. */

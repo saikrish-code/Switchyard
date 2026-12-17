@@ -6,6 +6,7 @@ import { projectParams } from '../schemas/common.js';
 import { createProjectBody, environmentParams } from '../schemas/projects.js';
 import { auditRouter } from './audit.js';
 import { flagsRouter } from './flags.js';
+import { playgroundRouter } from './playground.js';
 
 // Check order follows SPEC section 4: authentication, schema, membership (404), role (403).
 export function projectsRouter({ requireAuth }) {
@@ -30,6 +31,7 @@ export function projectsRouter({ requireAuth }) {
 
   router.use('/:projectId/flags', flagsRouter());
   router.use('/:projectId/audit', auditRouter());
+  router.use('/:projectId/playground', playgroundRouter());
 
   return router;
 }

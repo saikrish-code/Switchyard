@@ -5,9 +5,10 @@ import { createLogger } from './lib/logger.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { apiRouter } from './routes/api.js';
+import { sdkRouter } from './routes/sdk.js';
 import { healthRouter } from './routes/health.js';
 
-// SPEC section 8. The SDK API gets its own 32 KB limit when it is built. The limit also protects data
+// SPEC section 8. The SDK router has its own 32 KB limit. This limit also protects data
 // integrity: a config at the per-item limits would otherwise outgrow MongoDB's 16 MB document size.
 const DASHBOARD_JSON_LIMIT = '512kb';
 
@@ -27,6 +28,7 @@ export function createApp({ config, connection, logger = createLogger(config) })
   app.use(cookieParser());
 
   app.use(healthRouter({ connection }));
+  app.use('/sdk/v1', sdkRouter({ config }));
   app.use('/api/v1', express.json({ limit: DASHBOARD_JSON_LIMIT }), apiRouter({ config }));
 
   app.use(notFoundHandler);

@@ -36,3 +36,33 @@ export function createAuthLimiters(config) {
     }),
   };
 }
+
+const SDK_WINDOW_MS = 60 * 1000;
+export const SDK_LIMITS = Object.freeze({ perEnvironment: 600, invalidKeyPerIp: 30 });
+
+/**
+ * SDK limits (SPEC section 9). `perEnvironment` counts requests that carry a valid key, keyed by the
+ * environment, so one noisy service cannot starve another project. `invalidKey` is consumed only when
+ * a key fails, keyed by IP, so guessing keys is slow while valid callers are never counted against it.
+ */
+export function createSdkLimiters(config) {
+  if (!config.rateLimitEnabled) return { perEnvironment: passThrough, invalidKey: passThrough };
+
+  const sdkLimiter = (options) =>
+    limiter({
+      windowMs: SDK_WINDOW_MS,
+      handler: (_req, _res, next) =>
+        next(
+          new AppError(429, 'RATE_LIMITED', 'Too many requests. Slow down and try again shortly.'),
+        ),
+      ...options,
+    });
+
+  return {
+    perEnvironment: sdkLimiter({
+      limit: SDK_LIMITS.perEnvironment,
+      keyGenerator: (req) => req.sdk.environment.id,
+    }),
+    invalidKey: sdkLimiter({ limit: SDK_LIMITS.invalidKeyPerIp }),
+  };
+}

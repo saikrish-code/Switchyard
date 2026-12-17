@@ -23,3 +23,11 @@ export const LIMITS = Object.freeze({
 export const FLAG_KEY = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 export const VARIATION_KEY = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 export const TAG = /^[a-z0-9][a-z0-9-]{0,31}$/;
+
+// Evaluation and simulation (SPEC section 8).
+export const EVALUATION_LIMITS = Object.freeze({
+  contextBytes: 8192,
+  flagKeysPerRequest: 100,
+  simulationSampleMin: 100,
+  simulationSampleMax: 50000,
+});

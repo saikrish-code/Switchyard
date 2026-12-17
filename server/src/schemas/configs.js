@@ -57,29 +57,21 @@ const rolloutEntrySchema = z.strictObject({
   weight: z.number().int('Weight must be a whole number.').min(0).max(LIMITS.totalWeight),
 });
 
-function checkServe(serve, ctx) {
-  const hasVariation = serve.variation !== undefined;
-  const hasRollout = serve.rollout !== undefined;
-  if (hasVariation === hasRollout) {
-    ctx.addIssue({ code: 'custom', message: 'Serve exactly one of "variation" or "rollout".' });
-    return;
-  }
-  if (!hasRollout) return;
-
-  const total = serve.rollout.reduce((sum, entry) => sum + entry.weight, 0);
+// Paths are relative to the rollout list, so the same check works inside a serve and on its own (simulation).
+function checkRollout(rollout, ctx) {
+  const total = rollout.reduce((sum, entry) => sum + entry.weight, 0);
   if (total !== LIMITS.totalWeight) {
     ctx.addIssue({
       code: 'custom',
-      path: ['rollout'],
       message: `Weights must add up to ${LIMITS.totalWeight} (they add up to ${total}).`,
     });
   }
   const seen = new Set();
-  serve.rollout.forEach((entry, index) => {
+  rollout.forEach((entry, index) => {
     if (seen.has(entry.variation)) {
       ctx.addIssue({
         code: 'custom',
-        path: ['rollout', index, 'variation'],
+        path: [index, 'variation'],
         message: 'Each variation can appear once.',
       });
     }
@@ -87,10 +79,22 @@ function checkServe(serve, ctx) {
   });
 }
 
+export const rolloutSchema = z
+  .array(rolloutEntrySchema)
+  .min(1)
+  .max(LIMITS.variationsPerFlag)
+  .superRefine(checkRollout);
+
+function checkServe(serve, ctx) {
+  if ((serve.variation !== undefined) === (serve.rollout !== undefined)) {
+    ctx.addIssue({ code: 'custom', message: 'Serve exactly one of "variation" or "rollout".' });
+  }
+}
+
 export const serveSchema = z
   .strictObject({
     variation: variationRef.optional(),
-    rollout: z.array(rolloutEntrySchema).min(1).max(LIMITS.variationsPerFlag).optional(),
+    rollout: rolloutSchema.optional(),
   })
   .superRefine(checkServe);
 

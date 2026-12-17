@@ -11,6 +11,7 @@ import { Flag } from '../models/Flag.js';
 import { FlagConfig } from '../models/FlagConfig.js';
 import { recordAuditEvent } from './auditService.js';
 import { findFlag, listEnvironmentDocs } from './lookups.js';
+import { assessFlags } from './stalenessService.js';
 import {
   environmentSummaries,
   serializeConfig,
@@ -42,27 +43,13 @@ function initialServing(type, variations) {
   return { offVariation: variations[0].key, fallthrough: { variation: variations[0].key } };
 }
 
-async function loadConfigsByFlag(flagIds) {
-  const configs = await FlagConfig.find({ flagId: { $in: flagIds } }).lean();
-  const byFlag = new Map();
-  for (const config of configs) {
-    const key = String(config.flagId);
-    byFlag.set(key, [...(byFlag.get(key) ?? []), config]);
-  }
-  return byFlag;
-}
-
 export async function getFlagDetail(projectId, flagKey, now = new Date()) {
   const flag = await findFlag(projectId, flagKey);
-  const [environments, configs] = await Promise.all([
+  const [environments, [{ configs, staleness }]] = await Promise.all([
     listEnvironmentDocs(projectId),
-    FlagConfig.find({ flagId: flag._id }).lean(),
+    assessFlags([flag], now),
   ]);
-  return serializeFlagDetail(
-    flag,
-    environmentSummaries(environments, configs),
-    computeStaleness(flag, configs, now),
-  );
+  return serializeFlagDetail(flag, environmentSummaries(environments, configs), staleness);
 }
 
 /**
@@ -156,31 +143,24 @@ export async function listFlags({ project, query, now = new Date() }) {
   const skip = (query.page - 1) * query.limit;
   const environments = await listEnvironmentDocs(project.id);
 
-  let flags;
+  let assessed;
   let total;
-  let configsByFlag;
   if (query.status === 'stale') {
-    const active = await Flag.find(filter).sort(NEWEST_FIRST).lean();
-    configsByFlag = await loadConfigsByFlag(active.map((flag) => flag._id));
-    const stale = active.filter(
-      (flag) => computeStaleness(flag, configsByFlag.get(String(flag._id)) ?? [], now).stale,
-    );
+    // Staleness is not stored, so load every matching active flag, keep the stale ones, then page.
+    const stale = (
+      await assessFlags(await Flag.find(filter).sort(NEWEST_FIRST).lean(), now)
+    ).filter(({ staleness }) => staleness.stale);
     total = stale.length;
-    flags = stale.slice(skip, skip + query.limit);
+    assessed = stale.slice(skip, skip + query.limit);
   } else {
     total = await Flag.countDocuments(filter);
-    flags = await Flag.find(filter).sort(NEWEST_FIRST).skip(skip).limit(query.limit).lean();
-    configsByFlag = await loadConfigsByFlag(flags.map((flag) => flag._id));
+    const page = await Flag.find(filter).sort(NEWEST_FIRST).skip(skip).limit(query.limit).lean();
+    assessed = await assessFlags(page, now);
   }
 
-  const items = flags.map((flag) => {
-    const configs = configsByFlag.get(String(flag._id)) ?? [];
-    return serializeFlagSummary(
-      flag,
-      environmentSummaries(environments, configs),
-      computeStaleness(flag, configs, now),
-    );
-  });
+  const items = assessed.map(({ flag, configs, staleness }) =>
+    serializeFlagSummary(flag, environmentSummaries(environments, configs), staleness),
+  );
   return { items, meta: { page: query.page, limit: query.limit, total } };
 }
 

@@ -330,7 +330,9 @@ The cursor is opaque to clients. It encodes the `_id` of the last event returned
 | POST `/api/v1/projects/:projectId/playground/evaluate` | viewer | `{ environmentKey, context, flagKeys? }` | 200 `[{ flagKey, value, variation, reason, errorCode?, trace }]` | - |
 | POST `/api/v1/projects/:projectId/flags/:flagKey/simulate` | viewer | `{ environmentKey, rollout: [{ variation, weight }], sampleSize }` | 200 simulation result ([section 7](#rollout-simulation)) | 422 INVALID_CONFIG |
 
-Both are read-only. Playground runs the saved config. Simulation takes the rollout in the body, so a user can test weights
+Both are read-only. Playground runs the saved config of the chosen environment, through the same compiled payload the SDK
+receives, so the two cannot disagree. A context must be a flat object of strings, numbers, booleans or null, at most 8192 bytes
+of JSON (400 otherwise). Simulation takes the rollout in the body, so a user can test weights
 before saving them, and uses the saved config's salt so the result matches what production would do.
 
 ### SDK API
@@ -376,6 +378,12 @@ A compiled config is exactly what `evaluate` needs and nothing else (no descript
   instead of the `DISABLED` result the algorithm requires.
 - With `flagKeys` omitted, `evaluate` covers every flag in the project. Unknown keys return 200 with an
   `ERROR / FLAG_NOT_FOUND` entry, so one bad key does not fail the batch.
+- A failed SDK key gets `401 INVALID_SDK_KEY` with `WWW-Authenticate: Bearer`, whatever was wrong with it (missing, malformed,
+  unknown or rotated), so a caller cannot tell which. The key is accepted only in the `Authorization` header, never in a
+  query string or body.
+- The compiled payload leaves out rule ids and descriptions, because evaluation does not use them. An edit that cannot change a
+  result (a flag's name, description or tags) therefore does not change the ETag. The playground builds the same payload but
+  keeps rule descriptions, so its trace can say "Rule 2 (India)".
 - SDK responses omit `trace`. It is a debugging aid, and it would expose rule contents to whatever logs the response.
 - Results are arrays, not objects keyed by flag, because valid keys such as `constructor` collide with object prototypes.
 
@@ -608,7 +616,8 @@ Limits marked * are from the brief. The others are ours, added because the input
 | Email | 254 characters |
 | Password | at least 8 characters, at most 72 **bytes** (bcrypt ignores everything past byte 72); no other composition rules |
 
-The dashboard API (`/api/v1`) parses JSON up to 512 KB. The SDK API gets its own 32 KB parser when it is built.
+The dashboard API (`/api/v1`) parses JSON up to 512 KB. The SDK API (`/sdk/v1`) has its own 32 KB parser, and it runs after
+SDK authentication, so a caller without a valid key never gets a body parsed.
 
 The body limit is also a data-integrity limit. The per-item limits alone allow 100,000 clause values, about 24 MB, which
 is above MongoDB's 16 MB document limit. Audit events store the state twice plus a diff.
@@ -728,6 +737,8 @@ owner can overturn any of them.
 | D16 | Archived flags and their configs could stay editable. | Rejected with 409 FLAG_ARCHIVED. Restore first. |
 
 | D17 | Implementation details the brief left open: who created a flag, how an immutable field is reported, how big a rule description is, and duplicate targets. | Flags store `createdBy`. `key` and `type` in a PATCH answer `IMMUTABLE_FIELD`. Rule descriptions are limited to 200 characters. A targeting key can sit in one target only, and each variation has one target list. Rule `id` is a UUID the server assigns when the client omits it. |
+
+| D18 | The playground and simulation paths were not fixed, and "flat object" did not say whether `null` or nested values are allowed. | Playground is `POST /projects/:projectId/playground/evaluate` with `environmentKey` in the body, and simulation is `POST /projects/:projectId/flags/:flagKey/simulate`. A context attribute is a string, number, boolean or null; nested values are a 400. Staleness is `staleness: { stale, reasons }` on every flag in the list and detail views, and `status=stale` filters on it. |
 
 ## 12. Scope decisions
 

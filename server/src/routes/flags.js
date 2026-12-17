@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import * as controller from '../controllers/flagController.js';
+import * as playground from '../controllers/playgroundController.js';
 import { rejectFields } from '../middleware/rejectFields.js';
 import { requireRole } from '../middleware/requireRole.js';
 import { validate } from '../middleware/validate.js';
 import { configParams, flagParams, projectParams } from '../schemas/common.js';
 import { putConfigBody, toggleBody } from '../schemas/configs.js';
+import { simulateBody } from '../schemas/evaluation.js';
 import {
   createFlagBody,
   flagTransitionBody,
@@ -73,6 +75,14 @@ export function flagsRouter() {
     validate({ params: configParams, body: toggleBody }),
     requireRole('editor'),
     controller.toggleConfig,
+  );
+
+  // Read-only, so a viewer can try rollout weights before an editor saves them.
+  router.post(
+    '/:flagKey/simulate',
+    validate({ params: flagParams, body: simulateBody }),
+    requireRole('viewer'),
+    playground.simulate,
   );
 
   return router;
