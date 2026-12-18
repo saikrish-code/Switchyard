@@ -6,6 +6,7 @@ import { ErrorState } from '../components/ErrorState.jsx';
 import { Badge, Button, Card, EmptyState, Skeleton } from '../components/ui/index.js';
 import { CreateProjectDialog } from '../features/projects/CreateProjectDialog.jsx';
 import { timeAgo } from '../lib/format.js';
+import { useDocumentTitle } from '../lib/useDocumentTitle.js';
 
 function ProjectList({ projects }) {
   return (
@@ -45,6 +46,7 @@ function ProjectsSkeleton() {
 }
 
 export function ProjectsPage() {
+  useDocumentTitle('Projects');
   const { data: projects, isPending, error, refetch } = useProjects();
   const [dialogOpen, setDialogOpen] = useState(false);
   const navigate = useNavigate();

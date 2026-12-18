@@ -5,6 +5,7 @@ import { Skeleton } from '../components/ui/index.js';
 import { EnvironmentsSection } from '../features/settings/EnvironmentsSection.jsx';
 import { MembersSection } from '../features/settings/MembersSection.jsx';
 import { RenameProjectForm } from '../features/settings/RenameProjectForm.jsx';
+import { useDocumentTitle } from '../lib/useDocumentTitle.js';
 
 const Section = ({ title, description, children }) => (
   <section className="flex flex-col gap-3">
@@ -18,6 +19,7 @@ const Section = ({ title, description, children }) => (
 
 /** Name, environments with their SDK key prefixes, and members. Only owners can change anything here. */
 export function ProjectSettingsPage() {
+  useDocumentTitle('Settings');
   const { projectId } = useParams();
   const { data: project, isPending, error, refetch } = useProject(projectId);
 

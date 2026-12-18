@@ -86,7 +86,7 @@ function Results({ result }) {
       <Card className="p-4">
         <SimulationChart results={result.results} />
       </Card>
-      <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-card">
+      <div className="relative overflow-x-auto rounded-lg border border-border bg-surface shadow-card">
         <table className="w-full border-collapse text-left">
           <caption className="sr-only">Target against actual share per variation</caption>
           <thead>

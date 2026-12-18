@@ -39,9 +39,12 @@ function DialogPanel({
     target.focus();
   }, [initialFocusRef]);
 
-  // Give focus back as soon as the dialog starts closing, not after its exit animation.
+  // Give focus back as soon as the dialog starts closing, not after its exit animation. The page behind is
+  // inert until then, and the browser ignores focus() on an inert element, so release it first.
   useEffect(() => {
-    if (!present && opener instanceof HTMLElement) opener.focus();
+    if (present) return;
+    document.getElementById('root')?.removeAttribute('inert');
+    if (opener instanceof HTMLElement) opener.focus();
   }, [present, opener]);
 
   // The page behind must not scroll or take focus while the dialog is open.

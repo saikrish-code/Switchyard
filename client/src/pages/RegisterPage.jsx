@@ -2,8 +2,10 @@ import { useSearchParams } from 'react-router-dom';
 import { useRegister } from '../api/auth.js';
 import { AuthForm } from '../features/auth/AuthForm.jsx';
 import { registerSchema } from '../features/auth/credentials.js';
+import { useDocumentTitle } from '../lib/useDocumentTitle.js';
 
 export function RegisterPage() {
+  useDocumentTitle('Create account');
   const register = useRegister();
   const [params] = useSearchParams();
 

@@ -62,7 +62,7 @@ const toForm = (flag) => ({
 
 function ReadOnlyTable({ flag }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-card">
+    <div className="relative overflow-x-auto rounded-lg border border-border bg-surface shadow-card">
       <table className="w-full border-collapse text-left">
         <caption className="sr-only">Variations of {flag.key}</caption>
         <thead>

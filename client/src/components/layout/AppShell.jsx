@@ -1,5 +1,6 @@
 import { Flag, FlaskConical, FolderKanban, LogOut, ScrollText, Settings } from 'lucide-react';
-import { NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { useAuth, useLogout } from '../../api/auth.js';
 import { useProject } from '../../api/projects.js';
 import {
@@ -13,17 +14,19 @@ import { ErrorBoundary } from '../ErrorBoundary.jsx';
 import { PageTransition } from '../motion/PageTransition.jsx';
 import { Badge, Button, ThemeToggle, Tooltip } from '../ui/index.js';
 import { EnvSwitcher } from './EnvSwitcher.jsx';
-import { useLocation } from 'react-router-dom';
 
 const NAV_LINK =
-  'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150';
+  'flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150';
 
 function SideNav({ projectId }) {
   const link = ({ isActive }) =>
     cn(NAV_LINK, isActive ? 'bg-raised text-text' : 'text-muted hover:bg-raised hover:text-text');
 
   return (
-    <nav aria-label="Main" className="flex gap-1 md:flex-col">
+    <nav
+      aria-label="Main"
+      className="relative -m-1 flex gap-1 overflow-x-auto p-1 md:flex-col md:overflow-visible"
+    >
       <NavLink to="/projects" end className={link}>
         <FolderKanban aria-hidden="true" className="size-4" />
         Projects
@@ -88,9 +91,27 @@ function Frame() {
   // Only where an environment is on show: the project list is not about one.
   const production = Boolean(projectId) && isProduction(environment);
   const { pathname } = useLocation();
+  const mainRef = useRef(null);
+  const firstRender = useRef(true);
+
+  // A page change in a single-page app moves nothing for a keyboard or screen-reader user, who would be
+  // left on the link they used. Put focus on the page itself, but not on the first load.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    mainRef.current?.focus({ preventScroll: true });
+  }, [pathname]);
 
   return (
     <div className="flex min-h-screen flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:rounded-md focus:bg-primary-solid focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+      >
+        Skip to content
+      </a>
       {/* A strip, not a banner: always visible and never in the way. aria-hidden because the badge says it in words. */}
       {production && (
         <div
@@ -101,12 +122,20 @@ function Frame() {
       )}
       <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4">
         <div className="flex items-center gap-3">
-          <span className="text-sm font-semibold tracking-tight text-text">Switchyard</span>
+          {/* Inside a project the env switcher needs the room on a phone; the page title already names the app. */}
+          <span
+            className={cn(
+              'text-sm font-semibold tracking-tight text-text',
+              projectId && 'max-sm:hidden',
+            )}
+          >
+            Switchyard
+          </span>
           {projectId && (
             <>
               <EnvSwitcher projectId={projectId} />
               {production && (
-                <Badge tone="off" className="font-semibold tracking-wide">
+                <Badge tone="off" className="font-semibold tracking-wide max-sm:sr-only">
                   PRODUCTION
                 </Badge>
               )}
@@ -123,7 +152,12 @@ function Frame() {
           <ProjectSwitcher projectId={urlProjectId} />
           <SideNav projectId={projectId} />
         </aside>
-        <main className="min-w-0 flex-1 p-4 md:p-6">
+        <main
+          id="main"
+          ref={mainRef}
+          tabIndex={-1}
+          className="min-w-0 flex-1 p-4 outline-none md:p-6"
+        >
           <ErrorBoundary resetKey={pathname}>
             <PageTransition>
               <Outlet />

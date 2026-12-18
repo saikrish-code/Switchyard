@@ -8,12 +8,14 @@ import { ErrorState } from '../components/ErrorState.jsx';
 import { Button, EmptyState, Select, Skeleton } from '../components/ui/index.js';
 import { EventCard } from '../features/history/EventCard.jsx';
 import { RevertDialog } from '../features/history/RevertDialog.jsx';
+import { useDocumentTitle } from '../lib/useDocumentTitle.js';
 
 const ENVIRONMENTS = ['development', 'production'];
 const PAGE_SIZE = 20;
 
 /** Everything recorded in the project, newest first. Filters live in the URL, so a filtered log can be linked. */
 export function AuditLogPage() {
+  useDocumentTitle('Audit log');
   const { projectId } = useParams();
   const [params, setParams] = useSearchParams();
   const flagKey = params.get('flag') ?? '';

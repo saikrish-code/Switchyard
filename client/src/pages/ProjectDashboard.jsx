@@ -15,6 +15,7 @@ import { computeKpis, countRecentChanges } from '../features/flags/flagStatus.js
 import { KpiCards } from '../features/flags/KpiCards.jsx';
 import { useFlagFilters } from '../features/flags/useFlagFilters.js';
 import { useHotkeys } from '../lib/useHotkeys.js';
+import { useDocumentTitle } from '../lib/useDocumentTitle.js';
 
 const PAGE_SIZE = 20;
 const AUDIT_WINDOW = 100; // one request feeds both the "changes in 24h" count and the feed
@@ -22,6 +23,7 @@ const FEED_LENGTH = 8;
 const CAN_CREATE = new Set(['editor', 'owner']);
 
 export function ProjectDashboard() {
+  useDocumentTitle('Flags');
   const { projectId } = useParams();
   const { data: project } = useProject(projectId);
   const { data: environmentList } = useEnvironments(projectId);

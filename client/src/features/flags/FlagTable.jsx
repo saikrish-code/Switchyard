@@ -136,7 +136,7 @@ export function FlagTable({
     <div
       aria-busy={isLoading || isRefreshing || undefined}
       className={cn(
-        'overflow-x-auto rounded-lg border border-border bg-surface shadow-card transition-opacity duration-150',
+        'relative overflow-x-auto rounded-lg border border-border bg-surface shadow-card transition-opacity duration-150',
         isRefreshing && 'opacity-60',
       )}
     >

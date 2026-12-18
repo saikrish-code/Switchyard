@@ -166,6 +166,27 @@ describe('Dialog', () => {
     await user.keyboard('{Escape}');
 
     await waitFor(() => expect(root).not.toHaveAttribute('inert'));
-    expect(document.body.style.overflow).toBe('');
+    await waitFor(() => expect(document.body.style.overflow).toBe(''));
+  });
+
+  it('lets the page take focus again before it hands focus back, because a browser ignores focus on an inert page', async () => {
+    const user = userEvent.setup();
+    const root = document.createElement('div');
+    root.id = 'root';
+    document.body.append(root);
+    render(<Harness />, { container: root });
+    const opener = screen.getByRole('button', { name: 'Open' });
+    const inertWhenFocused = [];
+    const focus = opener.focus.bind(opener);
+    opener.focus = () => {
+      inertWhenFocused.push(root.hasAttribute('inert'));
+      focus();
+    };
+
+    await openDialog(user);
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(inertWhenFocused).toContain(false));
+    expect(inertWhenFocused).not.toContain(true);
   });
 });

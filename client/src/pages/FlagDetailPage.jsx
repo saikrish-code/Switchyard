@@ -12,6 +12,7 @@ import { HistoryTab } from '../features/history/HistoryTab.jsx';
 import { SimulatorTab } from '../features/simulator/SimulatorTab.jsx';
 import { TargetingTab } from '../features/targeting/TargetingTab.jsx';
 import { NotFound } from './NotFound.jsx';
+import { useDocumentTitle } from '../lib/useDocumentTitle.js';
 
 const TABS = [
   ['targeting', 'Targeting'],
@@ -29,6 +30,7 @@ export function FlagDetailPage() {
   const { setEnvironment } = useActiveEnvironment();
   const { data: project } = useProject(projectId);
   const { data: flag, isPending, error, refetch } = useFlag(projectId, flagKey);
+  useDocumentTitle(flag?.name ?? 'Flag');
 
   const linkedEnvironment = params.get('env');
   useEffect(() => {

@@ -788,6 +788,16 @@ Rules for every page:
   Members are added by email (only registered users), given a role, or removed; the API's refusal to leave a project without an
   owner is shown as it is.
 
+### Responsive and keyboard behaviour
+
+- **Widths.** Every page is checked at 375, 768 and 1440 px with no sideways page scroll. Wide tables scroll inside their own box
+  (which is `relative`, so visually hidden cells cannot widen the page). On a phone the project nav becomes a scrolling row, and
+  inside a project the header drops the wordmark and shows the production badge to screen readers only (the red strip and the
+  selected switcher still show it).
+- **Keyboard.** A "Skip to content" link comes first. After a page change focus moves to the page (`main`), so a keyboard or
+  screen-reader user is not left on the link they used. A dialog hands focus back to what opened it as soon as it starts closing.
+- **Titles.** Each page sets "Page · Switchyard" as the tab title; the flag page uses the flag's name.
+
 ### Design system
 
 Calm, dense, dark-first. A light theme is a toggle, remembered in `localStorage` and applied before first paint.

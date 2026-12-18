@@ -21,6 +21,7 @@ import { useMotion } from '../lib/motion.js';
 import { PRESETS, readContext, toText } from '../features/playground/context.js';
 import { ExplainTrace } from '../features/playground/ExplainTrace.jsx';
 import { ReasonBadge } from '../features/playground/ReasonBadge.jsx';
+import { useDocumentTitle } from '../lib/useDocumentTitle.js';
 
 const ENVIRONMENTS = ['development', 'production'];
 
@@ -149,6 +150,7 @@ function FlagChoice({ flags, mode, onMode, chosen, onChosen }) {
 
 /** Evaluates a context against the saved config of one environment and explains each decision. */
 export function PlaygroundPage() {
+  useDocumentTitle('Playground');
   const { projectId } = useParams();
   const { environment, setEnvironment } = useActiveEnvironment();
   const flags = useAllFlags(projectId);
