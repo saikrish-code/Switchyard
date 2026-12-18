@@ -8,9 +8,13 @@ them by percentage, and can see and revert every production change.
 - **Demo account** (created by `npm run seed`): `demo@switchyard.dev` / `demo-password-123`. The password is public by design: use
   it to look around, never for anything real.
 
-| Dashboard | Flag targeting | Playground trace |
-| --- | --- | --- |
-| _screenshot placeholder_ | _screenshot placeholder_ | _screenshot placeholder_ |
+![Sign in screen](docs/images/login.png)
+
+| Dashboard | Flag targeting |
+| --- | --- |
+| ![Dashboard with flag table, per-environment status and recent changes](docs/images/dashboard.png) | ![Targeting editor for a flag with a rule and a default rule](docs/images/targeting.png) |
+| **Playground: why a flag answered as it did** | **Rollout simulator** |
+| ![Playground showing the step-by-step trace and the bucket bar for a percentage rollout](docs/images/playground.png) | ![Target against actual split, with chi-square and a plain-English verdict](docs/images/simulator.png) |
 
 ## The problem
 
@@ -179,7 +183,31 @@ empty value list hid the useful "is not a number" message behind "Add at least o
 wrong tests (a non-exact label, an ambiguous "Environment" label, a step that does not navigate), and the tests were corrected
 without weakening any assertion.
 
-The rest of the project (scaffolding, auth, evaluator, flags and configs, SDK API, design system, pages, polish, Vercel work and
-docs) was not planned in Code0. Reviewing Code0's output, and anything changed by hand afterwards, is the owner's to add below.
+### How Code0's output was reviewed
 
-> **To be added by the project owner:** what you reviewed or rejected in Code0's output, and what you changed yourself.
+Code0's work was not accepted on its word. After each run it was re-checked in a separate Claude Code session, which re-ran
+lint, both test suites, the build and the e2e suite, and compared the numbers with what Code0 reported.
+
+- **Server run:** the full suite failed when run as delivered. Each integration file starts its own in-memory MongoDB replica set,
+  and starting many at once on a slow machine missed MongoDB's primary-election window. The fix (commit `6184035`) raised the
+  launch timeout to 120 seconds and capped Vitest at 4 workers. No test was weakened.
+- **Client and e2e run:** the numbers matched on re-run (8 e2e tests passing). One automated run of the e2e suite later failed on
+  Playwright artifact files and a 60-second timeout; it passed 8 of 8 on rerun in 20 seconds, so it is treated as an unproven
+  flake rather than an app bug. The server test count had also risen from 1,346 to 1,356 without Code0 adding server tests, which
+  was noted and left unexplained.
+- **Ownership of the fixes:** where Code0's output had to change, the change was made in the code and its own test, never by
+  loosening an assertion.
+
+### Everything else
+
+Scaffolding, auth, the evaluator, flags and configs, the SDK API, the design system, the pages, the polish pass, the Vercel
+deployment and the docs were built in Claude Code sessions, guided by [CLAUDE.md](CLAUDE.md) and [docs/SPEC.md](docs/SPEC.md) as the
+source of truth. Code0 was used for the server review and seed, and for the client and end-to-end tests described above.
+
+### What this showed
+
+- A review task finds real defects only when it is told what to compare against: pointing Code0 at SPEC.md and CLAUDE.md gave it
+  concrete rules (non-member 404s, mass assignment, stack-trace leaks) to turn into tests.
+- "All tests pass" from an AI run is a claim to re-run, not a result. The server failure above was invisible in Code0's summary.
+- When an AI-written test fails, decide first whether the app or the test is wrong. Code0 found one real app bug and several wrong
+  tests, and fixing each at its true cause kept the suite honest.
