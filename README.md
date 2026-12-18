@@ -3,7 +3,8 @@
 A small, self-hostable feature-flag and gradual-rollout service. Teams define flags per project, target them per environment, ramp
 them by percentage, and can see and revert every production change.
 
-- **Live demo:** _not deployed yet. This line is filled in after deployment ([docs/DEPLOY.md](docs/DEPLOY.md))._
+- **Live demo:** https://switchyard-eosin.vercel.app (API: https://switchyard-api.vercel.app). The first request after a quiet
+  period can take a few seconds while the serverless function starts.
 - **Demo account** (created by `npm run seed`): `demo@switchyard.dev` / `demo-password-123`. The password is public by design: use
   it to look around, never for anything real.
 
