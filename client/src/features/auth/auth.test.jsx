@@ -75,6 +75,47 @@ describe('login', () => {
     expect(router.state.location.pathname).toBe('/login');
   });
 
+  it('shows a field error from the server envelope under the field it names', async () => {
+    installApi({ user: null });
+    server.use(
+      http.post('*/api/v1/auth/login', () =>
+        apiError(400, 'VALIDATION_FAILED', 'Request validation failed.', [
+          { path: 'email', message: 'Enter a valid email address.' },
+        ]),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(routes, { route: '/login' });
+
+    await fill(user, 'ana@example.com', 'a-long-password');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    const email = await screen.findByRole('textbox', { name: 'Email' });
+    await waitFor(() => expect(email).toBeInvalid());
+    expect(email).toHaveAccessibleDescription('Enter a valid email address.');
+    // The message belongs to the field, so it is not repeated in a banner above the button.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Password')).not.toBeInvalid();
+  });
+
+  it('puts a rate-limit answer, which names no field, in the banner above the button', async () => {
+    installApi({ user: null });
+    server.use(
+      http.post('*/api/v1/auth/login', () =>
+        apiError(429, 'RATE_LIMITED', 'Too many attempts. Try again later.'),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(routes, { route: '/login' });
+
+    await fill(user, 'ana@example.com', 'a-long-password');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Too many attempts. Try again later.',
+    );
+  });
+
   it('checks the form before sending anything', async () => {
     installApi({ user: null });
     let sent = false;

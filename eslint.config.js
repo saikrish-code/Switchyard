@@ -32,7 +32,7 @@ export default [
     },
   },
   {
-    files: ['eslint.config.js', 'server/**/*.js', 'client/vite.config.js'],
+    files: ['eslint.config.js', 'server/**/*.js', 'client/vite.config.js', 'e2e/**/*.js'],
     languageOptions: { globals: globals.node },
   },
   {

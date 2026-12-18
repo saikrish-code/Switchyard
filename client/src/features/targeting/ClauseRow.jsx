@@ -99,7 +99,9 @@ export function ClauseRow({
           placeholder={
             addAs === 'number' ? 'Type a number, press Enter' : 'Type a value, press Enter'
           }
-          error={errors[`${path}.values`] ?? problem}
+          // What was just typed explains itself ("abc" is not a number); the list-level message
+          // ("Add at least one value") would hide it while the list is still empty.
+          error={problem ?? errors[`${path}.values`]}
           inputMode={addAs === 'number' ? 'decimal' : undefined}
           onAdd={add}
           onRemove={(index) => onChange({ values: clause.values.filter((_, i) => i !== index) })}
