@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://switchyard-api.vercel.app/api/:path*" },
+    { "source": "/sdk/:path*", "destination": "https://switchyard-api.vercel.app/sdk/:path*" },
+    { "source": "/healthz", "destination": "https://switchyard-api.vercel.app/healthz" },
+    { "source": "/((?!api/|sdk/|healthz).*)", "destination": "/index.html" }
+  ]
+}

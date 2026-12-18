@@ -6,6 +6,7 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import { AppProviders } from './app/AppProviders.jsx';
 import { configureApi } from './api/client.js';
+import { ServerWakeNotice } from './components/ServerWakeNotice.jsx';
 import { keys } from './api/queryKeys.js';
 import { router } from './router.jsx';
 import './index.css';
@@ -22,6 +23,7 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <AppProviders>
       <QueryClientProvider client={queryClient}>
+        <ServerWakeNotice />
         <RouterProvider router={router} />
       </QueryClientProvider>
     </AppProviders>

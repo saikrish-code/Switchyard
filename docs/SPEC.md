@@ -24,6 +24,7 @@ behaviour. If code and this document disagree, one of them is a bug: fix it in t
 10. [UI pages](#10-ui-pages)
 11. [Clarifications](#11-clarifications)
 12. [Scope decisions](#12-scope-decisions)
+13. [Deployment](#13-deployment)
 
 ## 1. Stack
 
@@ -36,7 +37,7 @@ behaviour. If code and this document disagree, one of them is a bug: fix it in t
 | Server tests | Vitest, Supertest, mongodb-memory-server (`MongoMemoryReplSet`) |
 | Client tests | Vitest, React Testing Library, MSW |
 | End to end | Playwright, one suite |
-| Hosting | Client on Vercel; API as one long-running Node instance on a separate host `[Q4]` |
+| Hosting | Two Vercel projects from one repository (client, server), MongoDB Atlas `[Q4]` |
 
 Out of scope: a published client SDK package, custom environments, project deletion, flag deletion (flags are archived),
 email delivery (invitations, password reset), percentage rollouts by attributes other than the targeting key, and
@@ -851,8 +852,25 @@ The brief left these open. The owner approved Q1 to Q4 on 2026-12-17. Q5 came wi
 | Q1 | Projects have roles, but the API had no way to add a member, so the editor and viewer roles could not be used. | Owner-only endpoints to add a registered user by email, change a role and remove a member. The last owner is protected. No invitations. |
 | Q2 | Version checks, comments and audit applied only to configs. Archive, restore and variation edits also change production but skipped all three, and key rotation left no trace. | Flags have their own `version`. PATCH, archive and restore are versioned and audited. Archive, restore and variation edits require a comment. Key rotation is audited without key material. Only config events can be reverted. |
 | Q3 | The brief named tools but no language. | JavaScript with JSDoc types on the evaluator and service boundaries. Zod validates input at runtime, and the server needs no build step. |
-| Q4 | The Vercel rewrite implies a separate API host, which was not named. | One long-running Node instance on a host such as Render or Railway. The provider is chosen at deployment, and `TRUST_PROXY_HOPS` is set for it then. |
+| Q4 | The Vercel rewrite implies a separate API host, which was not named. | Two Vercel projects from this repository: `client/` and `server/`. The client project rewrites `/api`, `/sdk` and `/healthz` to the server project, so the browser stays on one origin. The owner chose this on 2026-12-18, replacing the earlier plan of a long-running host. Section 13. |
 | Q5 | A reviewer needs realistic data to try the app. | `npm run seed` creates a demo user (`demo@switchyard.dev`), a "Demo Shop" project, six flags and audit history through the normal services. Development only: it refuses to run when `NODE_ENV=production`, and re-running replaces the previous demo project. |
 | Q6 | The dashboard shows each flag's rollout percentage per environment, but the flag list exposed only on or off. | Added `rolloutPercent` to each entry of `FlagSummary.environments`, worked out by a pure function from the config. No new endpoint and no stored field. Pending owner approval. |
 | Q7 | The client had no form validation library. | Added `zod` and `@hookform/resolvers` to the client, next to React Hook Form from the stack. Zod is already the server's validator, so the browser and the API share one vocabulary. Pending owner approval. |
 | Q8 | The flag detail page must save edits made on a version that someone else has since replaced. | Two client-side behaviours, no API change: a draft keeps the version it started from and sends that as `expectedVersion`, and after a 409 the user can reapply their edits field by field on top of the server's current config. Pending owner approval. |
+| Q9 | A serverless function has no long-lived process, so `server.js` (connect, then listen) cannot be the entry, and a cold start can take seconds. | `server/src/index.js` default-exports a request handler that builds the app and connects on the first request and reuses both afterwards (a failed attempt is retried, not cached). The client pings `/healthz` once at load and says so if the server is slow to answer. Section 13. |
+
+## 13. Deployment
+
+Two Vercel projects from one repository (Q4, Q9). Step by step: [DEPLOY.md](DEPLOY.md).
+
+- **Server project** (root directory `server/`). `api/index.js` re-exports the default export of `src/index.js`, and `vercel.json` sends
+  every path to it. Express does its own routing. `server.js` stays for local development and long-running hosts.
+- **Connection reuse.** `connectDbOnce` caches the connection promise at module level, so a warm instance connects once.
+- **Client project** (root directory `client/`). `vercel.json` rewrites `/api/*`, `/sdk/*` and `/healthz` to the server project and
+  serves `index.html` for every other path. The cookie therefore belongs to the client's origin (ADR 004).
+- **Environment.** The server needs `MONGODB_URI`, `JWT_SECRET`, `NODE_ENV=production` and `TRUST_PROXY_HOPS=1` (one proxy in front).
+  The client needs none. There is no CORS setting, because the browser never calls the server's own origin.
+- **Failure.** If the environment is invalid or MongoDB is unreachable, every request answers 503 `SERVICE_UNAVAILABLE` in the error
+  envelope, with the cause in the logs only.
+- **Known limitation.** Rate limits live in memory (section 9), so each warm instance counts separately. Treat them as a brake,
+  not a guarantee.

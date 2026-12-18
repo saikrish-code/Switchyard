@@ -8,6 +8,21 @@ export async function connectDb(uri) {
   return mongoose.connection;
 }
 
+// Serverless: a warm instance serves many requests, and each new connection costs a TLS handshake to Atlas
+// and a slot on its connection limit. The promise (not the connection) is cached, so two requests that
+// arrive while the first is still connecting share one attempt instead of starting two.
+let pending = null;
+
+/** Like connectDb, but connects once per process. A failed attempt is not cached, so the next request retries. */
+export function connectDbOnce(uri) {
+  pending ??= connectDb(uri).catch((err) => {
+    pending = null;
+    throw err;
+  });
+  return pending;
+}
+
 export function disconnectDb() {
+  pending = null;
   return mongoose.disconnect();
 }

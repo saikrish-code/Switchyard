@@ -82,6 +82,8 @@ npm workspaces, run from the repo root. Keep this table in step with `package.js
 | `npm run lint` | ESLint, then a Prettier check (Markdown is excluded: docs are hand-formatted) |
 | `npm run format` | Prettier write |
 | `npm run build` | production client build |
+| `node scripts/smoke.mjs <url>` | register, project, flag and SDK checks against a running deployment |
+| `node scripts/gen-api-doc.mjs` | regenerate docs/API.md from SPEC section 4 |
 
 `npm run test:e2e` runs the Playwright suite in `e2e/` against a fresh in-memory database, the API and the Vite dev server,
 all started by the command itself. See [docs/TESTING.md](docs/TESTING.md). CI (`.github/workflows/ci.yml`) runs install, lint,

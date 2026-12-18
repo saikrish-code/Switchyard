@@ -15,7 +15,7 @@ block third-party cookies.
 The browser only ever talks to its own origin, with relative URLs such as `/api/v1/projects`.
 
 - **Locally:** the Vite dev server proxies `/api` to the Express port.
-- **In production:** a Vercel rewrite forwards `/api/*` to the API host. A second rewrite, listed after it, serves
+- **In production:** Vercel rewrites forward `/api/*`, `/sdk/*` and `/healthz` to the API project. A last rewrite serves
   `index.html` for client-side routes.
 
 The session cookie is `HttpOnly; SameSite=Lax; Path=/`, plus `Secure` in production. It has no `Domain`, so it belongs to the
