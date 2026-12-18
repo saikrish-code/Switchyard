@@ -132,7 +132,7 @@ describe('useAudit', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data.items).toHaveLength(2);
-    expect(result.current.data.meta.nextCursor).toBe('next');
+    expect(result.current.data.meta.nextCursor).toBe('2'); // the fake's cursor is the offset of the next page
     expect(api.requests.find((r) => r.path === '/projects/p1/audit').query).toEqual({
       limit: '2',
       flagKey: 'new-checkout',

@@ -7,8 +7,7 @@ import { Button, Card, EmptyState, Input, Skeleton } from '../../components/ui/i
 import { formatNumber } from '../../lib/format.js';
 import { completeRollout, equalShares } from '../targeting/rollout.js';
 import { RolloutEditor } from '../targeting/RolloutEditor.jsx';
-import { swatch } from '../targeting/RolloutBar.jsx';
-import { cn } from '../../lib/cn.js';
+import { SimulationChart } from './SimulationChart.jsx';
 
 const MIN_SAMPLE = 100;
 const MAX_SAMPLE = 50000;
@@ -29,32 +28,48 @@ function sampleProblem(text) {
   return null;
 }
 
-function Verdict({ chiSquare }) {
+// The verdict in plain words, then the numbers behind it for anyone who wants them.
+function verdictFor(chiSquare) {
   if (chiSquare === null) {
-    return (
-      <p className="text-[13px] text-muted">
-        Only one variation gets traffic, so there is nothing to test for fairness.
-      </p>
-    );
+    return {
+      headline: 'Nothing to compare.',
+      detail: 'Only one variation gets traffic, so there is no split to check.',
+    };
   }
-  const { statistic, degreesOfFreedom, criticalValue, withinExpected, reliable } = chiSquare;
+  if (!chiSquare.reliable) {
+    return {
+      headline: 'Too few users to judge.',
+      detail:
+        'Some groups expect fewer than 5 users, so the test means little. Use a bigger sample.',
+      caution: true,
+    };
+  }
+  if (chiSquare.withinExpected) {
+    return {
+      headline: 'Looks fair.',
+      detail: 'The split landed close to what you asked for, within normal random variation.',
+    };
+  }
+  return {
+    headline: 'Looks off.',
+    detail:
+      'The split landed further from the target than chance usually explains. A fair split still misses about 1 run in 20, so run it again with a bigger sample before worrying.',
+    caution: true,
+  };
+}
+
+function Verdict({ chiSquare }) {
+  const { headline, detail, caution } = verdictFor(chiSquare);
   return (
-    <div className="flex flex-col gap-1.5 text-[13px]">
-      <p className="text-text">
-        <strong className="font-semibold">
-          {withinExpected ? 'Within expected random variation.' : 'Outside the expected range.'}
-        </strong>{' '}
-        Chi-square {statistic} with {degreesOfFreedom} degree{degreesOfFreedom === 1 ? '' : 's'} of
-        freedom; the limit at 95% is {criticalValue}.
+    <div className="flex flex-col gap-1 text-[13px]">
+      <p className={caution ? 'text-partial-fg' : 'text-text'}>
+        <strong className="font-semibold">{headline}</strong> {detail}
       </p>
-      <p className="text-muted">
-        A perfectly fair split still lands outside the range about 1 run in 20, so one miss is not
-        proof of a problem: run it again with a bigger sample.
-      </p>
-      {!reliable && (
-        <p className="text-partial-fg">
-          Some groups expect fewer than 5 users, so this test is not meaningful at this size. Use a
-          larger sample.
+      {chiSquare && (
+        <p className="text-xs text-muted">
+          Chi-square {chiSquare.statistic}, {chiSquare.degreesOfFreedom} degree
+          {chiSquare.degreesOfFreedom === 1 ? '' : 's'} of freedom. The limit at 95% confidence is{' '}
+          {chiSquare.criticalValue}.
         </p>
       )}
     </div>
@@ -66,8 +81,11 @@ function Results({ result }) {
     <section aria-label="Simulation result" className="flex flex-col gap-4">
       <p className="text-[13px] text-muted">
         {formatNumber(result.sampleSize)} synthetic users bucketed with the same hash production
-        uses. The bars compare the share you asked for with the share that landed.
+        uses.
       </p>
+      <Card className="p-4">
+        <SimulationChart results={result.results} />
+      </Card>
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-card">
         <table className="w-full border-collapse text-left">
           <caption className="sr-only">Target against actual share per variation</caption>
@@ -85,13 +103,10 @@ function Results({ result }) {
               <th scope="col" className="px-3 py-2.5 font-medium">
                 Users
               </th>
-              <th scope="col" className="w-1/2 px-3 py-2.5 font-medium">
-                <span className="sr-only">Chart</span>
-              </th>
             </tr>
           </thead>
           <tbody>
-            {result.results.map((row, index) => (
+            {result.results.map((row) => (
               <tr key={row.variation} className="border-t border-border">
                 <th scope="row" className="px-3 py-2.5 text-left font-normal">
                   <code className="font-mono text-xs text-text">{row.variation}</code>
@@ -101,35 +116,11 @@ function Results({ result }) {
                 <td className="px-3 py-2.5 text-[13px] text-muted tabular-nums">
                   {formatNumber(row.count)}
                 </td>
-                <td className="px-3 py-2.5">
-                  <div aria-hidden="true" className="flex flex-col gap-1">
-                    <div className="h-1.5 rounded-full bg-raised">
-                      <div
-                        style={{ width: `${row.targetPercent}%` }}
-                        className="h-full rounded-full bg-muted/60"
-                      />
-                    </div>
-                    <div className="h-1.5 rounded-full bg-raised">
-                      <div
-                        style={{ width: `${row.actualPercent}%` }}
-                        className={cn('h-full rounded-full', swatch(index))}
-                      />
-                    </div>
-                  </div>
-                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p aria-hidden="true" className="flex gap-4 text-xs text-muted">
-        <span className="flex items-center gap-1.5">
-          <span className="h-1.5 w-4 rounded-full bg-muted/60" /> target
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-1.5 w-4 rounded-full bg-primary" /> actual
-        </span>
-      </p>
       <Verdict chiSquare={result.chiSquare} />
     </section>
   );

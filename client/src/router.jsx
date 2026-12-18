@@ -4,10 +4,13 @@ import { ProjectGate } from './components/layout/ProjectGate.jsx';
 import { RootLayout } from './components/layout/RootLayout.jsx';
 import { AuthLayout } from './features/auth/AuthLayout.jsx';
 import { RequireAuth } from './features/auth/RequireAuth.jsx';
+import { AuditLogPage } from './pages/AuditLogPage.jsx';
 import { FlagDetailPage } from './pages/FlagDetailPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { NotFound } from './pages/NotFound.jsx';
+import { PlaygroundPage } from './pages/PlaygroundPage.jsx';
 import { ProjectDashboard } from './pages/ProjectDashboard.jsx';
+import { ProjectSettingsPage } from './pages/ProjectSettingsPage.jsx';
 import { ProjectsPage } from './pages/ProjectsPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 
@@ -49,6 +52,9 @@ export const routes = [
             children: [
               { index: true, element: <ProjectDashboard /> },
               { path: 'flags/:flagKey', element: <FlagDetailPage /> },
+              { path: 'playground', element: <PlaygroundPage /> },
+              { path: 'audit', element: <AuditLogPage /> },
+              { path: 'settings', element: <ProjectSettingsPage /> },
             ],
           },
         ],

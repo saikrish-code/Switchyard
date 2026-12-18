@@ -9,6 +9,7 @@ export { Kbd } from './Kbd.jsx';
 export { Select } from './Select.jsx';
 export { Skeleton } from './Skeleton.jsx';
 export { Switch } from './Switch.jsx';
+export { Textarea } from './Textarea.jsx';
 export { Tab, TabList, TabPanel, Tabs } from './Tabs.jsx';
 export { ThemeToggle } from './ThemeToggle.jsx';
 export { ToastProvider, useToast } from './Toast.jsx';

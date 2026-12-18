@@ -48,6 +48,7 @@ export function installApi({
   events = [],
   environments = ENVIRONMENTS,
   configs = {},
+  members = [{ userId: USER.id, email: USER.email, role: 'owner' }],
   role,
 } = {}) {
   // flagListError and auditError: set to a function returning an HttpResponse (a response body can be read once) to make that
@@ -59,6 +60,9 @@ export function installApi({
     events,
     environments,
     configs,
+    members,
+    // Set to an array of playground results to answer the next evaluate calls with it; null derives one per flag.
+    evaluation: null,
     flagListError: null,
     auditError: null,
     // Set to a function returning an HttpResponse to make config writes fail until it is set back to null.
@@ -98,7 +102,7 @@ export function installApi({
       log(request);
       const project = projectOr404(params.projectId);
       if (!project) return notFound();
-      return envelope({ ...project, role: role ?? project.role, members: [] });
+      return envelope({ ...project, role: role ?? project.role, members: state.members });
     }),
     http.get('*/api/v1/projects/:projectId/environments', ({ request, params }) => {
       log(request);
@@ -120,13 +124,21 @@ export function installApi({
       const searchParams = new URL(request.url).searchParams;
       const limit = Number(searchParams.get('limit') ?? 20);
       const events = state.events.filter(
-        (event) => !searchParams.get('flagKey') || event.flagKey === searchParams.get('flagKey'),
+        (event) =>
+          (!searchParams.get('flagKey') || event.flagKey === searchParams.get('flagKey')) &&
+          (!searchParams.get('environment') ||
+            !event.environmentKey ||
+            event.environmentKey === searchParams.get('environment')),
       );
-      return envelope(events.slice(0, limit), {
-        nextCursor: events.length > limit ? 'next' : null,
+      // The cursor is just an offset here: opaque to the UI, like the real one.
+      const start = Number(searchParams.get('cursor') ?? 0);
+      const end = start + limit;
+      return envelope(events.slice(start, end), {
+        nextCursor: events.length > end ? String(end) : null,
       });
     }),
     ...flagHandlers(state, log, projectOr404, notFound),
+    ...adminHandlers(state, log, projectOr404, notFound),
   );
 
   return { requests, state };
@@ -286,5 +298,89 @@ function flagHandlers(state, log, projectOr404, notFound) {
       log(request, await request.clone().json());
       return envelope(SIMULATE_RESULT);
     }),
+  ];
+}
+
+// ---- playground, project settings, members and SDK keys ----
+
+function adminHandlers(state, log, projectOr404, notFound) {
+  const owners = () => state.members.filter((member) => member.role === 'owner');
+  const lastOwner = (userId) => owners().length === 1 && owners()[0].userId === userId;
+  const lastOwnerError = () =>
+    apiError(409, 'LAST_OWNER', 'A project must keep at least one owner.');
+  let memberCounter = 0;
+
+  return [
+    http.post('*/api/v1/projects/:projectId/playground/evaluate', async ({ request, params }) => {
+      const body = await request.json();
+      log(request, body);
+      if (!projectOr404(params.projectId)) return notFound();
+      if (state.evaluation) return envelope(state.evaluation);
+      const wanted = body.flagKeys ?? state.flags.map((flag) => flag.key);
+      return envelope(
+        wanted.map((flagKey) => ({
+          flagKey,
+          value: true,
+          variation: 'true',
+          reason: 'DEFAULT',
+          trace: [
+            `Evaluating flag "${flagKey}".`,
+            'The flag is enabled.',
+            'No target or rule applies, so the fallthrough is used.',
+            'Result: variation "true" (DEFAULT).',
+          ],
+        })),
+      );
+    }),
+    http.patch('*/api/v1/projects/:projectId', async ({ request, params }) => {
+      const body = await request.json();
+      log(request, body);
+      const project = projectOr404(params.projectId);
+      if (!project) return notFound();
+      project.name = body.name;
+      return envelope(project);
+    }),
+    http.post('*/api/v1/projects/:projectId/members', async ({ request }) => {
+      const body = await request.json();
+      log(request, body);
+      if (body.email.startsWith('nobody'))
+        return apiError(404, 'USER_NOT_FOUND', 'No such user.', [
+          { path: 'email', message: 'Not registered.' },
+        ]);
+      if (state.members.some((member) => member.email === body.email))
+        return apiError(409, 'ALREADY_MEMBER', 'Already a member.', [
+          { path: 'email', message: 'Already a member.' },
+        ]);
+      memberCounter += 1;
+      const member = { userId: `m${memberCounter}`, email: body.email, role: body.role };
+      state.members.push(member);
+      return HttpResponse.json({ data: member }, { status: 201 });
+    }),
+    http.patch('*/api/v1/projects/:projectId/members/:userId', async ({ request, params }) => {
+      const body = await request.json();
+      log(request, body);
+      const member = state.members.find((candidate) => candidate.userId === params.userId);
+      if (!member) return apiError(404, 'NOT_FOUND', 'Member not found.');
+      if (body.role !== 'owner' && lastOwner(member.userId)) return lastOwnerError();
+      member.role = body.role;
+      return envelope(member);
+    }),
+    http.delete('*/api/v1/projects/:projectId/members/:userId', ({ request, params }) => {
+      log(request);
+      if (lastOwner(params.userId)) return lastOwnerError();
+      state.members = state.members.filter((member) => member.userId !== params.userId);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post(
+      '*/api/v1/projects/:projectId/environments/:envKey/sdk-key/rotate',
+      ({ request, params }) => {
+        log(request);
+        const environment = state.environments.find((candidate) => candidate.key === params.envKey);
+        if (!environment) return notFound();
+        environment.sdkKeyPrefix = 'sy_new_zz99';
+        environment.sdkKeyRotatedAt = new Date().toISOString();
+        return envelope({ ...environment, sdkKey: 'sy_new_zz99-THE-WHOLE-NEW-KEY' });
+      },
+    ),
   ];
 }

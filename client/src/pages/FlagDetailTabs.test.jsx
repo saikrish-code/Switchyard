@@ -267,7 +267,7 @@ describe('simulator tab', () => {
 
     const result = await screen.findByRole('region', { name: 'Simulation result' }, SETTLE);
     expect(within(result).getByRole('row', { name: /true.*50%.*49.5%/ })).toBeInTheDocument();
-    expect(result).toHaveTextContent('Within expected random variation.');
+    expect(result).toHaveTextContent('Looks fair.');
     expect(api.requests.find((r) => r.path.endsWith('/simulate')).body).toEqual({
       environmentKey: 'development',
       rollout: [

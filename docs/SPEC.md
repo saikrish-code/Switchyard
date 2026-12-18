@@ -699,9 +699,9 @@ the invalid names (never the values) if any check fails.
 | - Targeting tab | `?tab=targeting&env=development` | kill switch, individual targets, rules, default rule and off variation for the environment chosen in the header; `?env=` picks it on arrival |
 | - Variations tab | `?tab=variations` | view and edit variations (not for boolean flags); saving asks for a comment |
 | - History tab | `?tab=history` | this flag's config and flag events with diff and "load more"; revert (with confirmation) on config events |
-| - Simulator tab | `?tab=simulator` | weights and sample size, target against actual chart, chi-square |
-| Playground | `/projects/:projectId/playground` | evaluate a context and read the trace |
-| AuditLog | `/projects/:projectId/audit` | project-wide events, filters, load more |
+| - Simulator tab | `?tab=simulator` | weights and sample size, Recharts bar chart of target against actual, chi-square and a plain-words verdict |
+| Playground | `/projects/:projectId/playground` | environment, JSON context with presets, all or chosen flags, and an expandable step-by-step trace per result |
+| AuditLog | `/projects/:projectId/audit` | project-wide events, flag and environment filters kept in the URL, load more, diffs, revert |
 | ProjectSettings | `/projects/:projectId/settings` | rename, environments and key rotation, add, change and remove members (owner only) |
 | NotFound | `*` | unknown routes, and projects the user cannot see |
 
@@ -766,6 +766,27 @@ Rules for every page:
   comment in production, and sends the current version. It is disabled for viewers and archived flags.
 - **Simulator.** Starts from the environment's current rollout. Runs the server's simulation (nothing is saved) and shows target
   against actual per variation, with the chi-square verdict in words.
+
+### Playground, audit log, settings and the simulator chart
+
+- **Playground.** Chooses an environment (the same one the header shows), a context and either all flags or chosen ones, then
+  calls `POST /playground/evaluate`. The context editor checks the text first, with the API's rules (a JSON object, flat values,
+  at most 8192 bytes); a `targetingKey` that is not a string is allowed, because the evaluator treats it as missing and the
+  trace says so. Presets: internal user, Indian user, no userId.
+- **Explaining a result.** Expanding a result draws its trace as steps: a check or cross for the flag state, each target, each
+  clause and each rule, a bar that places the user's bucket inside the slice a variation owns, and the final reason badge. The
+  trace is the evaluator's own list of sentences, matched by wording in `client/src/features/playground/parseTrace.js`. A line it
+  does not recognise still shows, as a plain note. If the evaluator's wording changes, that file and its test change with it.
+- **Audit log.** Project-wide events, newest first, filtered by flag and environment (both in the URL), "load more" with the API's
+  cursor, the diff of each event, and Revert on config events. The card and the revert dialog are the ones the flag History tab
+  uses.
+- **Simulator chart.** Target against actual per variation as grouped Recharts bars, with the same numbers in a table (the chart is
+  hidden from assistive technology) and a verdict in plain words: looks fair, looks off, too few users, or nothing to compare.
+- **Settings.** Rename, the environments with their SDK key prefix, and members. Only owners can change anything; others see the
+  page read-only. Rotating a key asks first, warns that the old key stops working at once, and shows the new key once in a dialog
+  only its button can close. The key is kept out of the query cache, and the mutation result is dropped when the dialog closes.
+  Members are added by email (only registered users), given a role, or removed; the API's refusal to leave a project without an
+  owner is shown as it is.
 
 ### Design system
 

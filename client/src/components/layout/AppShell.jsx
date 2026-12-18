@@ -1,4 +1,4 @@
-import { Flag, FolderKanban, LogOut } from 'lucide-react';
+import { Flag, FlaskConical, FolderKanban, LogOut, ScrollText, Settings } from 'lucide-react';
 import { NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom';
 import { useAuth, useLogout } from '../../api/auth.js';
 import { useProject } from '../../api/projects.js';
@@ -29,10 +29,24 @@ function SideNav({ projectId }) {
         Projects
       </NavLink>
       {projectId && (
-        <NavLink to={`/projects/${projectId}`} end className={link}>
-          <Flag aria-hidden="true" className="size-4" />
-          Flags
-        </NavLink>
+        <>
+          <NavLink to={`/projects/${projectId}`} end className={link}>
+            <Flag aria-hidden="true" className="size-4" />
+            Flags
+          </NavLink>
+          <NavLink to={`/projects/${projectId}/playground`} className={link}>
+            <FlaskConical aria-hidden="true" className="size-4" />
+            Playground
+          </NavLink>
+          <NavLink to={`/projects/${projectId}/audit`} className={link}>
+            <ScrollText aria-hidden="true" className="size-4" />
+            Audit log
+          </NavLink>
+          <NavLink to={`/projects/${projectId}/settings`} className={link}>
+            <Settings aria-hidden="true" className="size-4" />
+            Settings
+          </NavLink>
+        </>
       )}
     </nav>
   );
