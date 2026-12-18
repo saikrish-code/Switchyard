@@ -165,6 +165,21 @@ together.
 
 ## AI development with Code0
 
-> **Placeholder: to be written by the project owner** from [docs/CODE0_LOG.md](docs/CODE0_LOG.md), using real sessions only.
-> Suggested content: which phases used Code0, the prompts that worked, what it got wrong and how it was caught, and what you
-> changed by hand.
+Code0 (the VS Code extension) was used on two planned tasks. Each one has a record in [`.code0/tasks/`](.code0/tasks/), written by
+Code0 when the plan was approved, and its commits carry a `Co-authored-by: Code-Zero` trailer. Entries in full:
+[docs/CODE0_LOG.md](docs/CODE0_LOG.md).
+
+| Task | Prompt (short) | What Code0 produced | How it was checked |
+| --- | --- | --- | --- |
+| Server review and seed | Review the whole server against SPEC.md and CLAUDE.md, fix each real issue with a regression test first, add `npm run seed` | Project detail, rename and member endpoints; cleanups (duplicate environment query, stale comments, check order, shutdown handling); tests pinning non-member leaks, mass assignment and stack traces; the seed script and its test (`9880655`) | `npm test -w server`, coverage and lint. The first full run failed on slow in-memory MongoDB startups, fixed in `6184035` (longer launch timeout, at most 4 test workers) |
+| Client tests and e2e | RTL + MSW tests for the risky UI, a Playwright suite for seven flows on a fresh seeded database, run everything, fix real bugs, write `docs/TESTING.md` | Component tests (rollout sums to 100%, invalid clauses, production comment, 409 banner, ExplainTrace, login field errors), 8 Playwright tests, `docs/TESTING.md` (`ffc4231`, `6171815`) | Suites re-run after Code0's report: lint, 1,362 server tests, 449 client tests, build, and the 8 e2e tests all passed |
+
+What Code0's run found, in its own report: one real app bug (in `ClauseRow.jsx`, typing a non-number into a number clause with an
+empty value list hid the useful "is not a number" message behind "Add at least one value"), fixed in the app. The e2e failures were
+wrong tests (a non-exact label, an ambiguous "Environment" label, a step that does not navigate), and the tests were corrected
+without weakening any assertion.
+
+The rest of the project (scaffolding, auth, evaluator, flags and configs, SDK API, design system, pages, polish, Vercel work and
+docs) was not planned in Code0. Reviewing Code0's output, and anything changed by hand afterwards, is the owner's to add below.
+
+> **To be added by the project owner:** what you reviewed or rejected in Code0's output, and what you changed yourself.
