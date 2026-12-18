@@ -77,13 +77,15 @@ npm workspaces, run from the repo root. Keep this table in step with `package.js
 | `npm test` | all server and client tests |
 | `npm test -w server` | server tests only |
 | `npm test -w client` | client tests only |
+| `npm run test:e2e` | Playwright end-to-end suite (starts its own database, API and dev server; needs ports 4000, 5173, 27118 free) |
 | `npm run coverage` | server tests with coverage of `server/src/evaluator` (thresholds: 100% lines, statements and functions) |
 | `npm run lint` | ESLint, then a Prettier check (Markdown is excluded: docs are hand-formatted) |
 | `npm run format` | Prettier write |
 | `npm run build` | production client build |
 
-`npm run test:e2e` (Playwright) is added with the e2e suite. CI (`.github/workflows/ci.yml`) runs install, lint, both test suites
-and the build.
+`npm run test:e2e` runs the Playwright suite in `e2e/` against a fresh in-memory database, the API and the Vite dev server,
+all started by the command itself. See [docs/TESTING.md](docs/TESTING.md). CI (`.github/workflows/ci.yml`) runs install, lint,
+both test suites and the build; it does not run the end-to-end suite yet.
 
 Local setup copies `server/.env.example` to `server/.env`. `MONGODB_URI` must point to a replica set (Atlas works; a
 standalone `mongod` does not, because we use transactions).
