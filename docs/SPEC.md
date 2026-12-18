@@ -30,7 +30,7 @@ behaviour. If code and this document disagree, one of them is a bug: fix it in t
 
 | Area | Choice |
 | --- | --- |
-| Runtime | Node 20+, JavaScript ES modules, JSDoc types on the evaluator and service boundaries `[Q3]` |
+| Runtime | Node 22.22+ or 24 (tests and tooling; the API alone runs on 20.19+), JavaScript ES modules, JSDoc types on the evaluator and service boundaries `[Q3]` |
 | API | Express 5, Zod, Mongoose |
 | Database | MongoDB Atlas, or any MongoDB replica set (transactions do not work on a standalone server) |
 | Client | React 18, Vite, React Router, TanStack Query, react-hook-form, Tailwind, motion, Recharts, lucide-react |

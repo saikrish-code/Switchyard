@@ -19,7 +19,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # The client test toolchain (jsdom 31, msw 3, undici 8) needs Node 22.22+ or 24.15+; Node 20 cannot start Vitest.
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Cache mongod binary used by the server tests

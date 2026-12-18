@@ -43,7 +43,7 @@ switch turns it off in one click. Every change is recorded, and any change can b
 
 ## Stack
 
-Node 20+, Express 5, Mongoose, MongoDB (Atlas), Zod · React 18, Vite, React Router, TanStack Query, react-hook-form, Tailwind,
+Node 22.22+ or 24, Express 5, Mongoose, MongoDB (Atlas), Zod · React 18, Vite, React Router, TanStack Query, react-hook-form, Tailwind,
 motion, Recharts, lucide-react · Vitest, Supertest, mongodb-memory-server, React Testing Library, MSW, Playwright · Vercel.
 
 ## Architecture
@@ -114,7 +114,7 @@ Errors always look like `{ "error": { "code", "message", "details": [{ "path", "
 
 ## Run it locally
 
-Needs Node 20+ and a MongoDB **replica set** (Atlas works; a plain `mongod` does not, because of transactions).
+Needs Node 22.22+ or 24.15+ (the test toolchain requires it; the API alone runs on 20.19+) and a MongoDB **replica set** (Atlas works; a plain `mongod` does not, because of transactions).
 
 ```bash
 npm install

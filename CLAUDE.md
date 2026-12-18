@@ -22,7 +22,7 @@ Also: anything that adds scope needs the owner's approval first. Record the deci
 ## Stack
 
 - **Language:** JavaScript (no TypeScript), with JSDoc types on the evaluator and service boundaries
-- **Server:** Node 20+, Express 5 (ESM), MongoDB Atlas with Mongoose, Zod
+- **Server:** Node 22.22+ or 24 (the API itself needs only 20.19+), Express 5 (ESM), MongoDB Atlas with Mongoose, Zod
 - **Client:** React 18, Vite, React Router, TanStack Query, react-hook-form, Tailwind, motion, Recharts, lucide-react
 - **Tests:** Vitest, Supertest, mongodb-memory-server (`MongoMemoryReplSet`), React Testing Library, MSW, Playwright
 
